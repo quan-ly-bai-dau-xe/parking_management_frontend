@@ -1,81 +1,35 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useMemo, useRef } from "react";
 import BaseModal from "../common/modal/BaseModal";
 import Button from "../common/button/Button";
 import ParkingSlotPicker from "../common/parking/ParkingSlotPicker";
-import { getAvailableSlotsForCheckIn } from "../../services/parkingSessionService";
+import {
+  useAvailableParkingSlots,
+  resolveVehicleTypeCode,
+} from "../../hooks/useAvailableParkingSlots";
 import { isMockEnabled } from "../../config/appConfig";
 
 export default function AssignSlotModal({ isOpen, onClose, vehicle, onAssignSlot }) {
-  const [availableSlots, setAvailableSlots] = useState([]);
-  const [selectedSlotId, setSelectedSlotId] = useState(null);
-  const [isLoadingSlots, setIsLoadingSlots] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Dual-layer guard: actionPendingRef blocks synchronous multi-clicks before React re-render
   const actionPendingRef = useRef(false);
 
-  const vehicleTypeCode = useMemo(() => {
-    if (!vehicle) return "CAR";
-    const typeStr = String(vehicle.vehicleTypeCode || vehicle.vehicleType || "").toUpperCase();
-    return typeStr.includes("EV") || typeStr.includes("ĐIỆN") ? "EV" : "CAR";
-  }, [vehicle]);
+  const vehicleTypeCode = useMemo(() => resolveVehicleTypeCode(vehicle), [vehicle]);
 
-  const loadKey = isOpen ? `${vehicleTypeCode}|${vehicle?.licensePlate || ""}` : null;
-  const [prevLoadKey, setPrevLoadKey] = useState(null);
-  if (loadKey !== prevLoadKey) {
-    setPrevLoadKey(loadKey);
-    if (loadKey) {
-      setIsLoadingSlots(true);
-      setErrorMessage("");
-      setSelectedSlotId(null);
-    }
-  }
-
-  // Async slot loading when modal is open
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    let isMounted = true;
-
-    getAvailableSlotsForCheckIn({
-      vehicleTypeCode,
-      licensePlate: vehicle?.licensePlate || "",
-      filterReserved: true,
-    })
-      .then((slots) => {
-        if (!isMounted) return;
-        setAvailableSlots(slots || []);
-      })
-      .catch((err) => {
-        if (!isMounted) return;
-        console.warn("Could not load available slots:", err);
-        setErrorMessage(
-          err?.response?.status === 404 || err?.message?.includes("404")
-            ? "Backend chưa hỗ trợ API ô đỗ xe (/api/v1/parking/slots/). Không thể tải danh sách ô đỗ thực tế."
-            : err?.message || "Không thể tải danh sách ô đỗ trống. Vui lòng thử lại."
-        );
-      })
-      .finally(() => {
-        if (isMounted) setIsLoadingSlots(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, vehicleTypeCode, vehicle?.licensePlate]);
-
-  const selectedSlot = useMemo(
-    () =>
-      availableSlots.find(
-        (s) =>
-          selectedSlotId !== null &&
-          selectedSlotId !== undefined &&
-          (String(s.id) === String(selectedSlotId) ||
-            String(s.code || "").toUpperCase() === String(selectedSlotId).toUpperCase())
-      ) || null,
-    [availableSlots, selectedSlotId]
-  );
+  const {
+    availableSlots,
+    selectedSlotId,
+    setSelectedSlotId,
+    selectedSlot,
+    isLoadingSlots,
+    slotError: errorMessage,
+    setSlotError: setErrorMessage,
+  } = useAvailableParkingSlots({
+    enabled: isOpen,
+    vehicleTypeCode,
+    licensePlate: vehicle?.licensePlate || "",
+    filterReserved: true,
+  });
 
   const handleConfirm = async () => {
     if (!selectedSlot || !vehicle || actionPendingRef.current) return;

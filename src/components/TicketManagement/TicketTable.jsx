@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { createIndexColumn } from "../../utils/tableHelpers";
 import DataTable from "../common/table/DataTable";
 import TableActions from "../common/table/TableActions";
 import EmptyState from "../common/EmptyState";
@@ -20,13 +21,7 @@ export default function TicketTable({
 }) {
   const columns = useMemo(
     () => [
-      {
-        header: "STT",
-        accessor: (row, idx) => (currentPage - 1) * itemsPerPage + idx + 1,
-        align: "center",
-        headerAlign: "center",
-        className: "w-12 text-slate-400 font-medium text-center",
-      },
+      createIndexColumn(currentPage, itemsPerPage),
       {
         header: "Mã vé",
         accessor: (row) => (
