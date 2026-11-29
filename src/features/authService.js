@@ -132,7 +132,9 @@ export const authService = {
     logout: () => {
         clearStoredAuth({ notify: true });
         return apiClient("/api/v1/auth/logout/", { method: "POST" })
-            .catch(() => {})
+            .catch((err) => {
+                console.warn("Logout request failed:", err);
+            })
             .then(() => true);
     }
 };

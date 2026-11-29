@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutGrid,
   Pencil,
@@ -14,6 +14,11 @@ import Button from "../common/button/Button";
 import ConfirmModal from "../common/modal/ConfirmModal";
 import OverstayAlertBanner from "./OverstayAlertBanner";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
+import {
+  cancelReservation,
+  getReservationPolicy,
+  getReservations,
+} from "../../services/parkingLotService";
 
 const STATUS_CONFIRM_CONFIG = {
   AVAILABLE: {
@@ -89,6 +94,66 @@ export default function SlotDetailPanel({
     Boolean(selectedSlot?.licensePlate && selectedSlot.licensePlate !== "—") ||
     Boolean(selectedSlot?.reservedBy) ||
     hasActiveTicket;
+
+  const [isCancellingReservation, setIsCancellingReservation] = useState(false);
+  const [cancelReservationError, setCancelReservationError] = useState(null);
+  const [showCancelReservationConfirm, setShowCancelReservationConfirm] = useState(false);
+  const [reservationPolicy, setReservationPolicy] = useState(null);
+
+  useEffect(() => {
+    if (selectedSlot?.status !== "RESERVED") return;
+    let active = true;
+    getReservationPolicy()
+      .then((data) => {
+        if (active && data) setReservationPolicy(data);
+      })
+      .catch((err) => {
+        console.warn("Failed to load reservation policy:", err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedSlot?.status]);
+
+  const activeReservationId =
+    selectedSlot?.reservationId ||
+    selectedSlot?.activeReservationId ||
+    selectedSlot?.active_reservation_id ||
+    selectedSlot?.reservation?.id ||
+    null;
+
+  const handleConfirmCancelReservation = async () => {
+    setIsCancellingReservation(true);
+    setCancelReservationError(null);
+    try {
+      let targetReservationId = activeReservationId;
+      if (!targetReservationId && selectedSlot?.id) {
+        const res = await getReservations({ slot_id: selectedSlot.id, status: "ACTIVE" });
+        const list = res?.results || res?.data || (Array.isArray(res) ? res : []);
+        if (list.length > 0) {
+          targetReservationId = list[0].id;
+        }
+      }
+      if (!targetReservationId) {
+        setCancelReservationError(
+          "Ô đỗ này không có lịch đặt chỗ hiệu lực (có thể được gán thủ công). Vui lòng chuyển trạng thái về Trống."
+        );
+        setShowCancelReservationConfirm(false);
+        return;
+      }
+      await cancelReservation(targetReservationId);
+      setShowCancelReservationConfirm(false);
+      if (typeof onUpdateStatus === "function") {
+        onUpdateStatus("AVAILABLE");
+      }
+    } catch (err) {
+      setCancelReservationError(
+        err?.message || "Không thể hủy đặt chỗ. Vui lòng thử lại."
+      );
+    } finally {
+      setIsCancellingReservation(false);
+    }
+  };
 
   const getStatusActionState = (targetStatus) => {
     const currentStatus = selectedSlot?.status;
@@ -351,7 +416,49 @@ export default function SlotDetailPanel({
               {selectedSlot?.note || "—"}
             </span>
           </div>
+
+          {selectedSlot?.status === "RESERVED" && (
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              {reservationPolicy && (
+                <p className="text-3xs text-slate-500">
+                  Khách hàng chỉ được tự hủy trước giờ nhận chỗ tối thiểu{" "}
+                  <strong>{reservationPolicy.cancel_cutoff_minutes} phút</strong>{" "}
+                  (hoàn 100% tiền cọc về ví).
+                </p>
+              )}
+              {cancelReservationError && (
+                <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-3xs">
+                  {cancelReservationError}
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                className="w-full"
+                disabled={isCancellingReservation}
+                onClick={() => {
+                  setCancelReservationError(null);
+                  setShowCancelReservationConfirm(true);
+                }}
+              >
+                {isCancellingReservation ? "Đang hủy..." : "Hủy đặt chỗ"}
+              </Button>
+            </div>
+          )}
         </div>
+
+        <ConfirmModal
+          isOpen={showCancelReservationConfirm}
+          onClose={() => setShowCancelReservationConfirm(false)}
+          onConfirm={handleConfirmCancelReservation}
+          title="Xác nhận hủy đặt chỗ"
+          message="Bạn có chắc chắn muốn hủy đặt chỗ ô này? Nếu đủ điều kiện, tiền cọc sẽ được hoàn 100% về ví."
+          confirmText="Xác nhận hủy"
+          cancelText="Đóng"
+          variant="danger"
+          isLoading={isCancellingReservation}
+        />
 
         {/* Nút hành động */}
         {isManager && (

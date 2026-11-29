@@ -265,7 +265,9 @@ export function usePlateAutoDetect({
       setCameraDeviceError('');
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play?.().catch(() => {});
+        videoRef.current.play?.().catch((err) => {
+          console.warn('Video autoplay failed:', err);
+        });
       }
       machine.startSearching();
       updateVideoDevices();

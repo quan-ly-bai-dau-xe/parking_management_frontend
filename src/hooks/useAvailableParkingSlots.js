@@ -71,7 +71,9 @@ export function useAvailableParkingSlots({
         }
         return undefined;
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("Failed to refetch available parking slots:", err);
+      });
     return () => {
       cancelled = true;
     };

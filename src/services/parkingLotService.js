@@ -453,6 +453,12 @@ export async function cancelReservation(reservationId) {
   });
 }
 
+export async function getReservationPolicy() {
+  return await apiClient("/api/v1/parking/reservations/policy/", {
+    method: "GET",
+  });
+}
+
 export const parkingLotService = {
   getSlots,
   getCustomerParkingSlots,
@@ -466,6 +472,7 @@ export const parkingLotService = {
   reserveSlot,
   getReservations,
   cancelReservation,
+  getReservationPolicy,
   updateSlotStatus,
   fetchParkingStructure,
   getParkingLotConfig,

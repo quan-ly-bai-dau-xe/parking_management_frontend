@@ -145,8 +145,8 @@ export default function AppTopHeader({
           setNotifications(items);
         }
       })
-      .catch(() => {
-        // Ignore transient staff notification errors
+      .catch((err) => {
+        console.warn("Failed to fetch live notifications:", err);
       });
     return () => {
       isMounted = false;
