@@ -5,6 +5,7 @@ import TableActions from "../common/table/TableActions";
 import EmptyState from "../common/EmptyState";
 import LoadingSpinner from "../common/LoadingSpinner";
 import Button from "../common/button";
+import StatusBadge from "../common/badge/StatusBadge";
 import VehicleTicketTypeBadge from "../VehicleManagement/VehicleTicketTypeBadge";
 
 export default function TicketTable({
@@ -91,39 +92,9 @@ export default function TicketTable({
       },
       {
         header: "Trạng thái",
-        accessor: (row) => {
-          const status = row.status;
-          if (status === "active") {
-            return (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                {row.statusText || "Đang hoạt động"}
-              </span>
-            );
-          }
-          if (status === "expiring" || status === "renewing") {
-            return (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-700 border-amber-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                {row.statusText || "Đang gia hạn"}
-              </span>
-            );
-          }
-          if (status === "expired" || status === "cancelled") {
-            return (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                {row.statusText || "Đã hết hạn"}
-              </span>
-            );
-          }
-          return (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-              {row.statusText || status}
-            </span>
-          );
-        },
+        accessor: (row) => (
+          <StatusBadge status={row.status} label={row.statusText} />
+        ),
       },
       {
         header: "Thao tác",

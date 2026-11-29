@@ -14,6 +14,7 @@ export default function ParkingSlotPicker({
   isLoading = false,
   maxHeight = "max-h-[160px]",
   columns = "grid-cols-4 sm:grid-cols-6",
+  emptySelectionLabel = "(Chưa chỉ định ô - Xe tự tìm chỗ)",
 }) {
   const [searchKeyword, setSearchKeyword] = useState("");
   const [selectedFloor, setSelectedFloor] = useState("");
@@ -223,7 +224,7 @@ export default function ParkingSlotPicker({
           </div>
         ) : (
           <span className="italic text-slate-400 font-medium">
-            (Chưa chỉ định ô - Xe tự tìm chỗ)
+            {emptySelectionLabel}
           </span>
         )}
       </div>

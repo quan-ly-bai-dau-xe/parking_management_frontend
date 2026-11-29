@@ -35,13 +35,16 @@ import {
   filterActiveCustomerSpots,
   parseCustomerSlotCode,
 } from "../components/ParkingLotManagement/customerSpotHelpers";
-import { INITIAL_STRUCTURE_LIST } from "../constants/parkingLotConstants";
+import {
+  INITIAL_STRUCTURE_LIST,
+  SLOT_TYPES,
+  getSlotTypeLabel,
+} from "../constants/parkingLotConstants";
 import { formatReservedTimeDisplay } from "../utils/formatDateTime";
 
 function getSlotTypeDisplayLabel(slotType, standardLabel = "Ô tô") {
-  if (slotType === "PRIORITY") return "Xe ưu tiên";
-  if (slotType === "EV_CHARGING") return "Trạm sạc xe điện (EV)";
-  return standardLabel;
+  if (!slotType || slotType === SLOT_TYPES.STANDARD) return standardLabel;
+  return getSlotTypeLabel(slotType);
 }
 
 export default function ParkingLotManagement() {
@@ -622,8 +625,10 @@ export default function ParkingLotManagement() {
               statusText,
               row_version: nextVersion,
               ...(actualStatus === "AVAILABLE"
-                ? { licensePlate: "—", plate: null, reservedBy: "—" }
-                : {}),
+                ? { licensePlate: "—", plate: null, reservedBy: "—", statusReason: null }
+                : options?.reason
+                  ? { statusReason: options.reason }
+                  : {}),
             };
           }
           return s;
@@ -638,8 +643,10 @@ export default function ParkingLotManagement() {
               statusText,
               row_version: nextVersion,
               ...(actualStatus === "AVAILABLE"
-                ? { licensePlate: "—", reservedBy: "—" }
-                : {}),
+                ? { licensePlate: "—", reservedBy: "—", statusReason: null }
+                : options?.reason
+                  ? { statusReason: options.reason }
+                  : {}),
             }
           : null
       );
@@ -714,6 +721,9 @@ export default function ParkingLotManagement() {
         status: updatedSlot.status,
         notes: updatedSlot.note || updatedSlot.notes || "",
       };
+      if (updatedSlot.statusReason?.trim()) {
+        payload.status_reason = updatedSlot.statusReason.trim();
+      }
 
       const res = await updateSlot(slotId, payload);
       if (!res?.success) {

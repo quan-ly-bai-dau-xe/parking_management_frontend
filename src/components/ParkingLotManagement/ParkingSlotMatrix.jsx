@@ -664,7 +664,7 @@ export default function ParkingSlotMatrix({
               <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 space-y-2 text-blue-900">
                 <div className="flex items-center gap-2 font-bold text-sm text-blue-800">
                   <Zap className="w-4 h-4 text-blue-600" />
-                  <span>Trạm sạc xe điện đang hoạt động (Đang sạc)</span>
+                  <span>Trạm sạc ô tô điện đang hoạt động (Đang sạc)</span>
                 </div>
                 <p>
                   Biển số xe:{" "}

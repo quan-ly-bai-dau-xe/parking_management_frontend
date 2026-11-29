@@ -12,12 +12,16 @@ import { useCurrentUser } from "../../hooks/useCurrentUser";
 function EditSlotForm({ slot, onClose, onSave }) {
   const { isManager } = useCurrentUser();
   const [formData, setFormData] = useState({
+    code: slot?.code ?? slot?.label ?? "",
     status: slot?.status ?? "",
+    statusReason: slot?.statusReason ?? slot?.status_reason ?? "",
     plate: slot?.plate ?? slot?.licensePlate ?? "",
     type: slot?.type ?? slot?.slot_kind ?? "",
     reservedBy: slot?.reservedBy ?? "",
     note: slot?.note ?? slot?.notes ?? "",
   });
+
+  const isStatusChanged = formData.status !== (slot?.status ?? "");
 
   // Khóa lạm quyền Trạng thái Ô đỗ:
   // - Quản lý (Manager): Có toàn quyền điều chỉnh các trạng thái PATCH hợp lệ của Backend
@@ -39,14 +43,32 @@ function EditSlotForm({ slot, onClose, onSave }) {
     onSave?.({
       ...slot,
       ...formData,
+      code: formData.code.trim() || slot.code || slot.label,
       licensePlate: formData.plate || "—",
       plate: formData.plate,
     });
-    onClose?.();
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+      <FormInput
+        label="Mã ô đỗ"
+        placeholder="Ví dụ: A-01"
+        value={formData.code}
+        disabled={!isManager}
+        helperText={
+          !isManager
+            ? "Chỉ Quản lý (Manager) mới có quyền đổi mã ô đỗ."
+            : ""
+        }
+        onChange={(e) =>
+          setFormData((prev) => ({
+            ...prev,
+            code: e.target.value,
+          }))
+        }
+      />
+
       <div className="grid grid-cols-2 gap-3">
         <FormSelect
           label="Trạng thái"
@@ -90,29 +112,35 @@ function EditSlotForm({ slot, onClose, onSave }) {
         />
       </div>
 
-      <FormInput
-        label="Biển số xe"
-        placeholder="Ví dụ: 30A-123.45"
-        value={formData.plate}
-        onChange={(e) =>
-          setFormData((prev) => ({
-            ...prev,
-            plate: e.target.value,
-          }))
-        }
-      />
+      {isStatusChanged && (
+        <FormInput
+          label="Lý do thay đổi trạng thái"
+          placeholder="Nhập lý do điều chỉnh trạng thái ô đỗ..."
+          value={formData.statusReason}
+          onChange={(e) =>
+            setFormData((prev) => ({
+              ...prev,
+              statusReason: e.target.value,
+            }))
+          }
+        />
+      )}
 
-      <FormInput
-        label="Người đặt trước"
-        placeholder="Tên khách hàng hoặc mã đặt chỗ..."
-        value={formData.reservedBy}
-        onChange={(e) =>
-          setFormData((prev) => ({
-            ...prev,
-            reservedBy: e.target.value,
-          }))
-        }
-      />
+      <div className="grid grid-cols-2 gap-3">
+        <FormInput
+          label="Biển số xe"
+          value={formData.plate || "—"}
+          disabled
+          helperText="Đồng bộ từ phiên đỗ / vé xe."
+        />
+
+        <FormInput
+          label="Người đặt trước"
+          value={formData.reservedBy || "—"}
+          disabled
+          helperText="Đồng bộ từ thông tin đặt chỗ."
+        />
+      </div>
 
       <FormInput
         label="Ghi chú"

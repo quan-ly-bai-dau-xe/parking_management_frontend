@@ -45,10 +45,19 @@ export const OVERSTAY_THRESHOLDS = {
   CRITICAL_LABEL: "Đỗ quá 48h",
 };
 
+export const SLOT_TYPE_LABELS = {
+  [SLOT_TYPES.STANDARD]: "Ô tô tiêu chuẩn",
+  [SLOT_TYPES.PRIORITY]: "Xe ưu tiên",
+  [SLOT_TYPES.EV_CHARGING]: "Trạm sạc ô tô điện (EV)",
+};
+
+export const getSlotTypeLabel = (slotType) =>
+  SLOT_TYPE_LABELS[slotType] || SLOT_TYPE_LABELS[SLOT_TYPES.STANDARD];
+
 export const VEHICLE_TYPE_OPTIONS = [
-  { value: SLOT_TYPES.STANDARD, label: "Ô tô tiêu chuẩn" },
-  { value: SLOT_TYPES.PRIORITY, label: "Xe ưu tiên" },
-  { value: SLOT_TYPES.EV_CHARGING, label: "Trạm sạc xe điện (EV)" },
+  { value: SLOT_TYPES.STANDARD, label: SLOT_TYPE_LABELS[SLOT_TYPES.STANDARD] },
+  { value: SLOT_TYPES.PRIORITY, label: SLOT_TYPE_LABELS[SLOT_TYPES.PRIORITY] },
+  { value: SLOT_TYPES.EV_CHARGING, label: SLOT_TYPE_LABELS[SLOT_TYPES.EV_CHARGING] },
 ];
 
 export const INITIAL_STRUCTURE_LIST = [

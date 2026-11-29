@@ -131,7 +131,7 @@ export default function AppTopHeader({
   }, [isAuthenticated, isCustomerRole]);
 
   useEffect(() => {
-    if (!isAuthenticated || isCustomerRole || !isNotificationOpen) {
+    if (!isAuthenticated || isCustomerRole) {
       return undefined;
     }
     if (normalizedRole !== "EMPLOYEE" && normalizedRole !== "MANAGER" && normalizedRole !== "ADMIN") {
@@ -151,7 +151,7 @@ export default function AppTopHeader({
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, isCustomerRole, isNotificationOpen, normalizedRole]);
+  }, [isAuthenticated, isCustomerRole, normalizedRole]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {

@@ -66,6 +66,8 @@ export function normalizeSlot(rawSlot = {}) {
         : null);
 
   const activeRes = rawSlot.active_reservation ?? rawSlot.activeReservation ?? null;
+  const openSession = rawSlot.open_session ?? rawSlot.openSession ?? null;
+  const activeTicket = rawSlot.active_ticket ?? rawSlot.activeTicket ?? null;
   const reservedByName =
     rawSlot.reservedBy ||
     rawSlot.reserved_by ||
@@ -74,11 +76,16 @@ export function normalizeSlot(rawSlot = {}) {
     activeRes?.customer_name ||
     activeRes?.user_name ||
     activeRes?.full_name ||
+    openSession?.customer_name ||
+    activeTicket?.customer_name ||
     null;
   const reservedPhone =
     rawSlot.reserved_phone ||
+    rawSlot.reservedPhone ||
     activeRes?.reserved_phone ||
     activeRes?.phone ||
+    openSession?.customer_phone ||
+    activeTicket?.customer_phone ||
     null;
 
   return {

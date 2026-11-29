@@ -49,6 +49,9 @@ export default function AssignSlotModal({ isOpen, onClose, vehicle, onAssignSlot
 
   if (!isOpen) return null;
 
+  const currentSlotDisplay =
+    vehicle?.parkingSlot?.display || vehicle?.parkingSlot?.code || vehicle?.slotCode || "";
+
   return (
     <BaseModal
       isOpen={isOpen}
@@ -130,6 +133,11 @@ export default function AssignSlotModal({ isOpen, onClose, vehicle, onAssignSlot
           isLoading={isLoadingSlots}
           maxHeight="max-h-[220px]"
           columns="grid-cols-4 sm:grid-cols-6 md:grid-cols-8"
+          emptySelectionLabel={
+            currentSlotDisplay
+              ? `Vị trí hiện tại: ${currentSlotDisplay}`
+              : "(Chưa chỉ định ô - Xe tự tìm chỗ)"
+          }
         />
       </div>
     </BaseModal>
