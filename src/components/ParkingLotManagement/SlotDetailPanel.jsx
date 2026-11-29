@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   LayoutGrid,
   Pencil,
@@ -7,10 +8,35 @@ import {
   Clock,
   Wrench,
   AlertTriangle,
+  Zap,
 } from "lucide-react";
 import Button from "../common/button/Button";
+import ConfirmModal from "../common/modal/ConfirmModal";
 import OverstayAlertBanner from "./OverstayAlertBanner";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
+
+const STATUS_CONFIRM_CONFIG = {
+  AVAILABLE: {
+    label: "Sẵn sàng đón xe (Trống)",
+    variant: "success",
+    description: "Ô đỗ sẽ được mở lại để đón xe vào.",
+  },
+  MAINTENANCE: {
+    label: "Bảo trì / Tạm ngưng sử dụng",
+    variant: "warning",
+    description: "Ô đỗ sẽ tạm ngưng tiếp nhận xe trong thời gian bảo trì.",
+  },
+  OCCUPIED: {
+    label: "Gán thủ công: Có xe đỗ",
+    variant: "error",
+    description: "Thao tác quản trị đặc cách: đánh dấu ô đỗ đang có xe.",
+  },
+  RESERVED: {
+    label: "Gán thủ công: Đã đặt trước",
+    variant: "info",
+    description: "Thao tác quản trị đặc cách: đánh dấu ô đỗ đã được đặt trước.",
+  },
+};
 
 export default function SlotDetailPanel({
   selectedSlot,
@@ -19,12 +45,66 @@ export default function SlotDetailPanel({
   onDeleteSlot,
   onAcknowledgeOverstay,
   onReportViolation,
+  isManager: propIsManager,
 }) {
-  const { isManager } = useCurrentUser();
-  const handleStatusChange = (newStatus) => {
-    if (onUpdateStatus && selectedSlot) {
-      onUpdateStatus(selectedSlot, newStatus);
+  const { isManager: authIsManager } = useCurrentUser();
+  const isManager = propIsManager ?? authIsManager;
+  const [pendingStatus, setPendingStatus] = useState(null);
+  const [overrideReason, setOverrideReason] = useState("");
+
+  const activeTicket = selectedSlot?.active_ticket;
+  const hasActiveTicket = Boolean(activeTicket);
+  const activeTicketCode = activeTicket?.ticket_code || activeTicket?.code || null;
+  const reservedStatusLabel = "Đã đặt trước";
+  const isMaintenanceWithActiveTicket =
+    selectedSlot?.status === "MAINTENANCE" && hasActiveTicket;
+
+  const getStatusActionState = (targetStatus) => {
+    const currentStatus = selectedSlot?.status;
+    if (!currentStatus) return { disabled: false, reason: null };
+    if (currentStatus === targetStatus) {
+      return { disabled: true, reason: "Đang ở trạng thái này" };
     }
+    if (currentStatus === "MAINTENANCE" && targetStatus !== "AVAILABLE") {
+      return {
+        disabled: true,
+        reason: "Ô đang khóa bảo trì, phải mở lại (Trống) trước",
+      };
+    }
+    if (currentStatus === "OCCUPIED" && targetStatus !== "AVAILABLE") {
+      return {
+        disabled: true,
+        reason: "Phải checkout xe trước khi chuyển trạng thái",
+      };
+    }
+    if (currentStatus === "RESERVED" && targetStatus === "AVAILABLE" && hasActiveTicket) {
+      return {
+        disabled: true,
+        reason: "Ô đang gắn vé tháng còn hiệu lực",
+      };
+    }
+    return { disabled: false, reason: null };
+  };
+
+  const handleRequestStatusChange = (newStatus) => {
+    if (!isManager || !selectedSlot) return;
+    if (getStatusActionState(newStatus).disabled) return;
+    setOverrideReason("");
+    setPendingStatus(newStatus);
+  };
+
+  const handleConfirmStatusChange = () => {
+    if (!isManager || !selectedSlot || !pendingStatus) return;
+    if (onUpdateStatus) {
+      const trimmedReason = overrideReason.trim();
+      onUpdateStatus(
+        selectedSlot,
+        pendingStatus,
+        trimmedReason ? { reason: trimmedReason } : undefined
+      );
+    }
+    setPendingStatus(null);
+    setOverrideReason("");
   };
 
   const getBadgeStyle = () => {
@@ -33,6 +113,11 @@ export default function SlotDetailPanel({
         return {
           wrapper: "bg-rose-50 text-rose-700 border border-rose-200",
           icon: <Car className="w-3.5 h-3.5 text-rose-600" />,
+        };
+      case "CHARGING":
+        return {
+          wrapper: "bg-blue-50 text-blue-700 border border-blue-200",
+          icon: <Zap className="w-3.5 h-3.5 text-blue-600" />,
         };
       case "AVAILABLE":
         return {
@@ -174,28 +259,30 @@ export default function SlotDetailPanel({
         </div>
 
         {/* Nút hành động */}
-        <div className="pt-2 flex items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            fullWidth
-            icon={<Pencil className="w-3.5 h-3.5" />}
-            onClick={() => onEditSlot?.(selectedSlot)}
-            className="cursor-pointer"
-          >
-            Sửa
-          </Button>
-          <Button
-            variant="dangerOutline"
-            size="sm"
-            fullWidth
-            icon={<Trash2 className="w-3.5 h-3.5" />}
-            onClick={() => onDeleteSlot?.(selectedSlot)}
-            className="cursor-pointer"
-          >
-            Xóa
-          </Button>
-        </div>
+        {isManager && (
+          <div className="pt-2 flex items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              fullWidth
+              icon={<Pencil className="w-3.5 h-3.5" />}
+              onClick={() => onEditSlot?.(selectedSlot)}
+              className="cursor-pointer"
+            >
+              Sửa
+            </Button>
+            <Button
+              variant="dangerOutline"
+              size="sm"
+              fullWidth
+              icon={<Trash2 className="w-3.5 h-3.5" />}
+              onClick={() => onDeleteSlot?.(selectedSlot)}
+              className="cursor-pointer"
+            >
+              Xóa
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* 2. Cập nhật trạng thái bảo trì / vận hành */}
@@ -210,54 +297,145 @@ export default function SlotDetailPanel({
         </div>
         
         <div className="space-y-1.5">
-          <button
-            type="button"
-            onClick={() => handleStatusChange("AVAILABLE")}
-            className="w-full py-2 px-3 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium text-left transition flex items-center gap-2 cursor-pointer"
-          >
-            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span>Sẵn sàng đón xe (Trống)</span>
-          </button>
-          
-          <button
-            type="button"
-            onClick={() => handleStatusChange("MAINTENANCE")}
-            className="w-full py-2 px-3 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-800 hover:bg-amber-100/50 font-medium text-left transition flex items-center gap-2 cursor-pointer"
-          >
-            <Wrench className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Bảo trì / Tạm ngưng sử dụng</span>
-          </button>
-
-          {/* Khóa bảo vệ: Chỉ Quản lý mới được phép can thiệp thủ công trạng thái có xe hoặc đặt trước ngoài cổng */}
+          {/* Khóa bảo vệ: SlotDetailUpdateDeleteView chỉ cho phép IsManager thực hiện PATCH */}
           {isManager ? (
-            <div className="pt-2 border-t border-slate-100 space-y-1.5">
-              <span className="block text-3xs text-slate-400 font-semibold uppercase tracking-wider">
-                Thao tác Quản trị đặc cách
-              </span>
+            <>
               <button
                 type="button"
-                onClick={() => handleStatusChange("OCCUPIED")}
-                className="w-full py-2 px-3 rounded-lg border border-rose-200 bg-rose-50/50 text-rose-700 hover:bg-rose-100/60 font-medium text-left transition flex items-center gap-2 cursor-pointer"
+                disabled={getStatusActionState("AVAILABLE").disabled}
+                title={getStatusActionState("AVAILABLE").reason || ""}
+                onClick={() => handleRequestStatusChange("AVAILABLE")}
+                className="w-full py-2 px-3 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium text-left transition flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Car className="w-4 h-4 text-rose-500 shrink-0" />
-                <span>Gán thủ công: Có xe đỗ</span>
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>
+                    {isMaintenanceWithActiveTicket
+                      ? `Kết thúc bảo trì (Khôi phục ${reservedStatusLabel})`
+                      : STATUS_CONFIRM_CONFIG.AVAILABLE.label}
+                  </span>
+                </span>
+                {selectedSlot?.status === "AVAILABLE" && (
+                  <span className="text-3xs text-slate-400 font-normal">Hiện tại</span>
+                )}
               </button>
+              {isMaintenanceWithActiveTicket && (
+                <p className="text-3xs text-amber-600 px-1">
+                  {activeTicketCode
+                    ? `Ô đang gắn vé định kỳ (${activeTicketCode}) còn hiệu lực — kết thúc bảo trì sẽ khôi phục trạng thái ${reservedStatusLabel}.`
+                    : `Ô đang gắn vé định kỳ còn hiệu lực — kết thúc bảo trì sẽ khôi phục trạng thái ${reservedStatusLabel}.`}
+                </p>
+              )}
+
               <button
                 type="button"
-                onClick={() => handleStatusChange("RESERVED")}
-                className="w-full py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-medium text-left transition flex items-center gap-2 cursor-pointer"
+                disabled={getStatusActionState("MAINTENANCE").disabled}
+                title={getStatusActionState("MAINTENANCE").reason || ""}
+                onClick={() => handleRequestStatusChange("MAINTENANCE")}
+                className="w-full py-2 px-3 rounded-lg border border-amber-200 bg-amber-50/40 text-amber-800 hover:bg-amber-100/50 font-medium text-left transition flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Clock className="w-4 h-4 text-slate-500 shrink-0" />
-                <span>Gán thủ công: Đã đặt trước</span>
+                <span className="flex items-center gap-2">
+                  <Wrench className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Bảo trì / Tạm ngưng sử dụng</span>
+                </span>
+                {selectedSlot?.status === "MAINTENANCE" && (
+                  <span className="text-3xs text-amber-700 font-normal">Hiện tại</span>
+                )}
               </button>
-            </div>
+
+              <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                <span className="block text-3xs text-slate-400 font-semibold uppercase tracking-wider">
+                  Thao tác Quản trị đặc cách
+                </span>
+                <button
+                  type="button"
+                  disabled={getStatusActionState("OCCUPIED").disabled}
+                  title={getStatusActionState("OCCUPIED").reason || ""}
+                  onClick={() => handleRequestStatusChange("OCCUPIED")}
+                  className="w-full py-2 px-3 rounded-lg border border-rose-200 bg-rose-50/50 text-rose-700 hover:bg-rose-100/60 font-medium text-left transition flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="flex items-center gap-2">
+                    <Car className="w-4 h-4 text-rose-500 shrink-0" />
+                    <span>Gán thủ công: Có xe đỗ</span>
+                  </span>
+                  {selectedSlot?.status === "OCCUPIED" && (
+                    <span className="text-3xs text-rose-600 font-normal">Hiện tại</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={getStatusActionState("RESERVED").disabled}
+                  title={getStatusActionState("RESERVED").reason || ""}
+                  onClick={() => handleRequestStatusChange("RESERVED")}
+                  className="w-full py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-medium text-left transition flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span>Gán thủ công: Đã đặt trước</span>
+                  </span>
+                  {selectedSlot?.status === "RESERVED" && (
+                    <span className="text-3xs text-slate-500 font-normal">Hiện tại</span>
+                  )}
+                </button>
+              </div>
+            </>
           ) : (
             <p className="text-3xs text-slate-400 pt-1">
-              * Trạng thái <strong>Có xe đỗ (OCCUPIED)</strong> được hệ thống Barrier tự động ghi nhận khi xe quét vào cổng.
+              * Chỉ Quản lý (Manager) mới có quyền cập nhật trạng thái ô đỗ. Trạng thái{" "}
+              <strong>Có xe đỗ (OCCUPIED)</strong> được hệ thống Barrier tự động ghi nhận khi xe quét vào cổng.
             </p>
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(pendingStatus)}
+        onClose={() => {
+          setPendingStatus(null);
+          setOverrideReason("");
+        }}
+        onConfirm={handleConfirmStatusChange}
+        variant={STATUS_CONFIRM_CONFIG[pendingStatus]?.variant || "info"}
+        title={`Xác nhận đổi trạng thái ô ${selectedSlot?.slotCode || ""}`}
+        description={
+          pendingStatus
+            ? `Bạn có chắc chắn muốn chuyển sang trạng thái "${STATUS_CONFIRM_CONFIG[pendingStatus]?.label}"? ${STATUS_CONFIRM_CONFIG[pendingStatus]?.description}`
+            : ""
+        }
+        confirmText="Xác nhận"
+        cancelText="Hủy"
+      >
+        {(pendingStatus === "OCCUPIED" || pendingStatus === "RESERVED") && (
+          <div className="space-y-3 mt-2">
+            {pendingStatus === "OCCUPIED" && selectedSlot?.status === "RESERVED" && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  Ô đỗ hiện đang ở trạng thái <strong>Đã đặt trước</strong>. Gán thủ công{" "}
+                  <strong>Có xe đỗ</strong> sẽ ghi đè trạng thái đặt chỗ này.
+                </span>
+              </div>
+            )}
+            <div>
+              <label
+                htmlFor="slot-override-reason"
+                className="block text-xs font-medium text-slate-700 mb-1"
+              >
+                Lý do gán thủ công (tùy chọn)
+              </label>
+              <input
+                id="slot-override-reason"
+                type="text"
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                placeholder="VD: Lỗi cảm biến, xe đỗ nhầm ô..."
+                maxLength={200}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              />
+            </div>
+          </div>
+        )}
+      </ConfirmModal>
     </div>
   );
 }
