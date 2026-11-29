@@ -116,7 +116,7 @@ export default function ParkingLotManagement() {
         }
       }, 150);
     },
-    [parseCustomerSlotCode, selectedFloor, selectedZone, setSelectedFloor, setSelectedZone],
+    [selectedFloor, selectedZone, setSelectedFloor, setSelectedZone],
   );
 
   useEffect(() => {
