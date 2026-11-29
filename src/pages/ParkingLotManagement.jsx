@@ -31,6 +31,10 @@ import {
   AddSlotModal,
   StructureModal,
 } from "../components/ParkingLotManagement";
+import {
+  filterActiveCustomerSpots,
+  parseCustomerSlotCode,
+} from "../components/ParkingLotManagement/customerSpotHelpers";
 import { INITIAL_STRUCTURE_LIST } from "../constants/parkingLotConstants";
 import { formatReservedTimeDisplay } from "../utils/formatDateTime";
 
@@ -47,25 +51,6 @@ export default function ParkingLotManagement() {
   const MAX_VISIBLE_CUSTOMER_SPOTS = 3;
   const [customerParkedSpots, setCustomerParkedSpots] = useState([]);
   const [showAllCustomerSpots, setShowAllCustomerSpots] = useState(false);
-
-  const parseCustomerSlotCode = useCallback((rawCode) => {
-    const text = String(rawCode || "").trim().toUpperCase();
-    if (!text) return { floor: "", zone: "", label: "" };
-    const zoneMatch = text.match(/KHU\s+([A-Z0-9-]+)/i);
-    const floorMatch = text.match(/TẦNG\s+([A-Z0-9-]+)/i);
-    const slotMatch = text.match(/SLOT\s+([A-Z0-9-]+)$/i);
-    const parts = text.split("·").map((p) => p.trim()).filter(Boolean);
-    const label = slotMatch
-      ? slotMatch[1]
-      : parts.length > 0
-        ? parts[parts.length - 1]
-        : text;
-    return {
-      floor: floorMatch ? floorMatch[1] : "",
-      zone: zoneMatch ? zoneMatch[1] : "",
-      label,
-    };
-  }, []);
 
   const fetchCustomerParkedSpots = useCallback(async () => {
     if (!isCustomer) {
@@ -113,23 +98,6 @@ export default function ParkingLotManagement() {
 
   const [selectedFloor, setSelectedFloor] = useState(floorParam || "B1");
   const [selectedZone, setSelectedZone] = useState(zoneParam || "A");
-
-  const customerSlotCodes = useMemo(() => {
-    const currentFloor = String(selectedFloor || "").trim().toUpperCase();
-    const currentZone = String(selectedZone || "").trim().toUpperCase();
-    const set = new Set(
-      customerParkedSpots
-        .map((item) => parseCustomerSlotCode(item.slotCode))
-        .filter(({ floor, zone, label }) => {
-          if (!label) return false;
-          if (floor && currentFloor && floor !== currentFloor) return false;
-          if (zone && currentZone && zone !== currentZone) return false;
-          return true;
-        })
-        .map(({ label }) => label),
-    );
-    return set.size > 0 ? set : null;
-  }, [customerParkedSpots, parseCustomerSlotCode, selectedFloor, selectedZone]);
 
   const scrollToSlot = useCallback(
     (slotCode) => {
@@ -391,6 +359,34 @@ export default function ParkingLotManagement() {
     setLocalSlots(slots || []);
   }
 
+  const activeCustomerParkedSpots = useMemo(
+    () =>
+      filterActiveCustomerSpots(
+        customerParkedSpots,
+        localSlots,
+        selectedFloor,
+        selectedZone
+      ),
+    [customerParkedSpots, localSlots, selectedFloor, selectedZone]
+  );
+
+  const customerSlotCodes = useMemo(() => {
+    const currentFloor = String(selectedFloor || "").trim().toUpperCase();
+    const currentZone = String(selectedZone || "").trim().toUpperCase();
+    const set = new Set(
+      activeCustomerParkedSpots
+        .map((item) => parseCustomerSlotCode(item.slotCode))
+        .filter(({ floor, zone, label }) => {
+          if (!label) return false;
+          if (floor && currentFloor && floor !== currentFloor) return false;
+          if (zone && currentZone && zone !== currentZone) return false;
+          return true;
+        })
+        .map(({ label }) => label)
+    );
+    return set.size > 0 ? set : null;
+  }, [activeCustomerParkedSpots, selectedFloor, selectedZone]);
+
   // Tự động đồng bộ slot được chọn khi danh sách localSlots thay đổi
   const activeSelectedSlot = useMemo(() => {
     if (selectedSlot) {
@@ -597,15 +593,17 @@ export default function ParkingLotManagement() {
   };
 
   // 11. Cập nhật nhanh trạng thái ô đỗ
-  const handleUpdateSlotStatus = async (slot, newStatus) => {
+  const handleUpdateSlotStatus = async (slot, newStatus, options = {}) => {
     const apiSlotId =
       slot?.numericId ?? (typeof slot?.id === "number" ? slot.id : slot?.slotId);
     const displayLabel = slot?.label || slot?.code || apiSlotId;
     const res = await updateSlotStatus(apiSlotId, {
       status: newStatus,
       row_version: slot?.row_version ?? 1,
+      ...(options?.reason ? { reason: options.reason } : {}),
     });
-    const statusText = getStatusText(newStatus);
+    const actualStatus = res?.data?.status || newStatus;
+    const statusText = getStatusText(actualStatus);
 
     if (res?.success) {
       const nextVersion = res.data?.row_version ?? ((slot?.row_version ?? 1) + 1);
@@ -620,10 +618,10 @@ export default function ParkingLotManagement() {
             return {
               ...s,
               ...(res.data && typeof res.data === "object" ? res.data : {}),
-              status: newStatus,
+              status: actualStatus,
               statusText,
               row_version: nextVersion,
-              ...(newStatus === "AVAILABLE"
+              ...(actualStatus === "AVAILABLE"
                 ? { licensePlate: "—", plate: null, reservedBy: "—" }
                 : {}),
             };
@@ -636,10 +634,10 @@ export default function ParkingLotManagement() {
         prev
           ? {
               ...prev,
-              status: newStatus,
+              status: actualStatus,
               statusText,
               row_version: nextVersion,
-              ...(newStatus === "AVAILABLE"
+              ...(actualStatus === "AVAILABLE"
                 ? { licensePlate: "—", reservedBy: "—" }
                 : {}),
             }
@@ -1158,17 +1156,17 @@ export default function ParkingLotManagement() {
       )}
 
       {/* Banner định vị xe của khách hàng */}
-      {isCustomer && customerParkedSpots.length > 0 && (() => {
+      {isCustomer && activeCustomerParkedSpots.length > 0 && (() => {
         const visibleSpots = showAllCustomerSpots
-          ? customerParkedSpots
-          : customerParkedSpots.slice(0, MAX_VISIBLE_CUSTOMER_SPOTS);
-        const hiddenCount = customerParkedSpots.length - visibleSpots.length;
+          ? activeCustomerParkedSpots
+          : activeCustomerParkedSpots.slice(0, MAX_VISIBLE_CUSTOMER_SPOTS);
+        const hiddenCount = activeCustomerParkedSpots.length - visibleSpots.length;
         return (
           <div className="mb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50/90 px-4 py-3 text-sm text-sky-900">
             <div className="flex items-center gap-2 shrink-0 sm:pt-1">
               <Car className="h-4 w-4 text-sky-600 shrink-0" />
               <span className="font-semibold">
-                Xe của bạn đang đỗ ({customerParkedSpots.length}):
+                Xe của bạn đang đỗ ({activeCustomerParkedSpots.length}):
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 max-h-28 overflow-y-auto pr-1">
@@ -1199,7 +1197,7 @@ export default function ParkingLotManagement() {
                   +{hiddenCount} xe khác
                 </button>
               )}
-              {showAllCustomerSpots && customerParkedSpots.length > MAX_VISIBLE_CUSTOMER_SPOTS && (
+              {showAllCustomerSpots && activeCustomerParkedSpots.length > MAX_VISIBLE_CUSTOMER_SPOTS && (
                 <button
                   type="button"
                   onClick={() => setShowAllCustomerSpots(false)}
@@ -1304,7 +1302,7 @@ export default function ParkingLotManagement() {
         activities={activities}
         canEditStructure={!isCustomer && isManager}
         isCustomer={isCustomer}
-        customerParkedSpots={customerParkedSpots}
+        customerParkedSpots={activeCustomerParkedSpots}
         onSelectCustomerSpot={scrollToSlot}
       />
 

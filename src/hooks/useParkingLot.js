@@ -145,9 +145,8 @@ export function useParkingLot({
     try {
       const updated = await updateSlotStatusApi(slotId, newStatus);
       const resolvedStatus =
-        typeof newStatus === "string"
-          ? newStatus
-          : newStatus?.status || updated?.status;
+        updated?.status ||
+        (typeof newStatus === "string" ? newStatus : newStatus?.status);
 
       setSlots((prevSlots) =>
         prevSlots.map((s) => {
