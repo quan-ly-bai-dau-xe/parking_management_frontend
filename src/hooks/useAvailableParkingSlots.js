@@ -31,6 +31,15 @@ export function useAvailableParkingSlots({
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
   const [slotError, setSlotError] = useState("");
 
+  const filterKey = `${enabled}|${vehicleTypeCode}|${licensePlate}|${filterReserved}`;
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
+    if (selectedSlotId !== null) {
+      setSelectedSlotId(null);
+    }
+  }
+
   const refetchSlots = useCallback(async () => {
     if (!enabled) return [];
     setIsLoadingSlots(true);
@@ -54,10 +63,19 @@ export function useAvailableParkingSlots({
   }, [enabled, vehicleTypeCode, licensePlate, filterReserved]);
 
   useEffect(() => {
-    if (!enabled) return;
-    setSelectedSlotId(null);
-    refetchSlots();
-  }, [enabled, refetchSlots]);
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) {
+          return refetchSlots();
+        }
+        return undefined;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [refetchSlots]);
 
   const selectedSlot = useMemo(
     () =>
