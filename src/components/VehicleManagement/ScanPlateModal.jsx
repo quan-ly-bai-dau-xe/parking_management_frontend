@@ -443,8 +443,17 @@ export default function ScanPlateModal({
         setBarrierState("opened");
       }, BARRIER_OPEN_DELAY_MS);
 
+      const confirmedSlotCode =
+        checkInResult?.slotCode ||
+        checkInResult?.slot_code ||
+        chosenSlot?.code ||
+        matchedVehicle?.parkingSlot?.slotCode ||
+        matchedVehicle?.parkingSlot?.display ||
+        "";
       setActionSuccessMessage(
-        `✓ Đã Check-in thành công! Mở barrier mời xe vào ô ${chosenSlot ? chosenSlot.code : "A-01"}.`
+        confirmedSlotCode
+          ? `✓ Đã Check-in thành công! Mở barrier mời xe vào ô ${confirmedSlotCode}.`
+          : "✓ Đã Check-in thành công! Mở barrier mời xe vào bãi."
       );
     } catch (err) {
       setErrorMessage(getEntryErrorMessage(err));

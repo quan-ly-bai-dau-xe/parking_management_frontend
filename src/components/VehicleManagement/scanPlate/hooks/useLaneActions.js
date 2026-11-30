@@ -1,5 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import {
+  resolveCheckInSlot,
+  resolveConfirmedSlotCode,
+} from "../../../../utils/parking/slotSelection";
+import {
   checkInVehicle,
   checkOutVehicle,
   forceCloseSessionAndReleaseSlot,
@@ -161,22 +165,15 @@ export function useLaneActions({
 
     try {
       const assignedSlotId = matchedVehicle?.parkingSlot?.slotId;
-      const chosenSlot =
-        availableSlots.find(
-          (s) =>
-            selectedSlotId !== null &&
-            selectedSlotId !== undefined &&
-            (String(s.id) === String(selectedSlotId) ||
-              String(s.code || "").toUpperCase() === String(selectedSlotId).toUpperCase())
-        ) ||
-        (assignedSlotId ? availableSlots.find((s) => String(s.id) === String(assignedSlotId)) : null) ||
-        availableSlots[0] ||
-        null;
-      if (!chosenSlot) {
+      const { chosenSlot, targetSlotId } = resolveCheckInSlot({
+        availableSlots,
+        selectedSlotId,
+        assignedSlotId,
+      });
+      if (!targetSlotId) {
         setErrorMessage("⚠️ Vui lòng chọn một vị trí đỗ khả dụng trước khi xác nhận vào bãi.");
         return;
       }
-      const targetSlotId = chosenSlot.id;
 
       const entryImageUrl =
         scanDetails?.imageUrl ||
@@ -214,8 +211,15 @@ export function useLaneActions({
       }
 
       triggerBarrierOpen();
+      const confirmedSlotCode = resolveConfirmedSlotCode({
+        checkInResult,
+        chosenSlot,
+        matchedVehicle,
+      });
       setActionSuccessMessage(
-        `✓ Đã Check-in thành công! Mở barrier mời xe vào ô ${chosenSlot ? chosenSlot.code : "A-01"}.`
+        confirmedSlotCode
+          ? `✓ Đã Check-in thành công! Mở barrier mời xe vào ô ${confirmedSlotCode}.`
+          : "✓ Đã Check-in thành công! Mở barrier mời xe vào bãi."
       );
     } catch (err) {
       setErrorMessage(getEntryErrorMessage(err));
