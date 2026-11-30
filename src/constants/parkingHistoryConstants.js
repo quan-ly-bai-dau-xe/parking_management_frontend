@@ -37,7 +37,7 @@ export const SESSION_STATUS_FILTER_OPTIONS = [
 
 export const TICKET_TYPE_FILTER_OPTIONS = [
   { value: "all", label: "Tất cả loại vé" },
-  { value: "DAILY", label: "Vé lượt" },
+  { value: "DAILY", label: "Vé ngày" },
   { value: "MONTHLY", label: "Vé tháng" },
   { value: "QUARTERLY", label: "Vé quý" },
   { value: "YEARLY", label: "Vé năm" },

@@ -79,10 +79,18 @@ export const VEHICLE_STATUS_CONFIG = {
   },
 };
 
+export const VEHICLE_TYPE_LABELS = {
+  CAR: "Ô tô",
+  EV: "Ô tô điện",
+};
+
+export const getVehicleTypeLabel = (code) =>
+  VEHICLE_TYPE_LABELS[code] || code || "—";
+
 export const VEHICLE_TYPE_OPTIONS = [
   { value: "", label: "Tất cả loại xe" },
-  { value: "CAR", label: "Ô tô" },
-  { value: "EV", label: "Ô tô điện" },
+  { value: "CAR", label: VEHICLE_TYPE_LABELS.CAR },
+  { value: "EV", label: VEHICLE_TYPE_LABELS.EV },
 ];
 
 export const TICKET_FILTER_OPTIONS = [

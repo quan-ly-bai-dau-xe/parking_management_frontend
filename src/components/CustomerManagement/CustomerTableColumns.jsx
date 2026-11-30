@@ -1,7 +1,12 @@
 import { TableActions } from "../common";
 import { formatCurrencyVND } from "../../constants/paymentConstants";
 
-export const getCustomerColumns = ({ onViewDetail, onEdit, onDeleteClick }) => [
+export const getCustomerColumns = ({
+  onViewDetail,
+  onEdit,
+  onDeleteClick,
+  isManager = true,
+}) => [
   {
     header: "Mã khách hàng",
     accessor: "customerCode",
@@ -143,34 +148,37 @@ export const getCustomerColumns = ({ onViewDetail, onEdit, onDeleteClick }) => [
         ? "Xóa khách hàng"
         : `Bị chặn bởi quy tắc DEL-02: Đang có ${row.vehiclesCount ?? 0} xe đăng ký hoặc vé hiệu lực. Nhấn để xem chi tiết cách xử lý.`;
 
-      return (
-        <TableActions
-          actions={[
-            {
-              label: "Ví & Chi tiết",
-              icon: "view",
-              title: "Xem chi tiết & Nạp tiền mặt vào ví",
-              className: "min-w-[44px] min-h-[44px] px-2 whitespace-nowrap text-blue-600 hover:text-blue-800 cursor-pointer",
-              onClick: () => onViewDetail && onViewDetail(row),
-            },
-            {
-              label: "Sửa",
-              icon: "edit",
-              onClick: () => onEdit(row),
-            },
-            {
-              label: "Xóa",
-              icon: "delete",
-              disabled: false,
-              title: deleteTitle,
-              className: isDeletable
-                ? "text-rose-600 hover:text-rose-800 cursor-pointer"
-                : "text-amber-600/70 hover:text-amber-700 cursor-pointer",
-              onClick: () => onDeleteClick(row, isDeletable),
-            },
-          ]}
-        />
-      );
+      const actions = [
+        {
+          label: "Ví & Chi tiết",
+          icon: "view",
+          title: "Xem chi tiết & Nạp tiền mặt vào ví",
+          className: "min-w-[44px] min-h-[44px] px-2 whitespace-nowrap text-blue-600 hover:text-blue-800 cursor-pointer",
+          onClick: () => onViewDetail && onViewDetail(row),
+        },
+      ];
+
+      if (isManager) {
+        actions.push(
+          {
+            label: "Sửa",
+            icon: "edit",
+            onClick: () => onEdit(row),
+          },
+          {
+            label: "Xóa",
+            icon: "delete",
+            disabled: false,
+            title: deleteTitle,
+            className: isDeletable
+              ? "text-rose-600 hover:text-rose-800 cursor-pointer"
+              : "text-amber-600/70 hover:text-amber-700 cursor-pointer",
+            onClick: () => onDeleteClick(row, isDeletable),
+          },
+        );
+      }
+
+      return <TableActions actions={actions} />;
     },
   },
 ];

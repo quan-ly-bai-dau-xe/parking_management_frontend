@@ -278,7 +278,9 @@ export function useCurrentUser() {
             setUser(null);
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn("Failed to reconcile user with server:", err);
+        });
     }
 
     return () => {

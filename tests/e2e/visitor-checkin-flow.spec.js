@@ -41,7 +41,9 @@ test.describe("E2E Luồng vào của xe vãng lai (Full-stack)", () => {
 
     // 3. Chờ biển số được nhận diện tự động trên ô tra cứu (OCR thật, tối đa 5s)
     const plateInput = page.getByPlaceholder(/Nhập hoặc quét biển số/i);
-    await expect(plateInput).not.toHaveValue("", { timeout: 5000 }).catch(() => {});
+    await expect(plateInput).not.toHaveValue("", { timeout: 5000 }).catch((err) => {
+      console.warn("OCR auto-fill did not complete within timeout:", err?.message || err);
+    });
 
     // Chụp screenshot sau khi nhận diện biển số từ ảnh
     const ocrScreenshot = await page.screenshot({ fullPage: true });

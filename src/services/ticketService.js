@@ -40,7 +40,18 @@ export function normalizeTicket(raw) {
     slotId: raw.slot_id,
     status: statusKey,
     rawStatus: rawStatus,
-    statusText: raw.status_display || rawStatus,
+    statusText:
+      (raw.status_display && raw.status_display.toUpperCase() !== rawStatus
+        ? raw.status_display
+        : null) ||
+      {
+        active: "Đang hoạt động",
+        expiring: "Sắp hết hạn",
+        renewing: "Đang gia hạn",
+        expired: "Đã hết hạn",
+        cancelled: "Đã hủy",
+      }[statusKey] ||
+      rawStatus,
     notes: raw.notes || "",
     row_version: raw.row_version ?? 1,
     renewals: raw.renewals || [],

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutGrid,
   Pencil,
@@ -14,6 +14,11 @@ import Button from "../common/button/Button";
 import ConfirmModal from "../common/modal/ConfirmModal";
 import OverstayAlertBanner from "./OverstayAlertBanner";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
+import {
+  cancelReservation,
+  getReservationPolicy,
+  getReservations,
+} from "../../services/parkingLotService";
 
 const STATUS_CONFIRM_CONFIG = {
   AVAILABLE: {
@@ -41,6 +46,7 @@ const STATUS_CONFIRM_CONFIG = {
 export default function SlotDetailPanel({
   selectedSlot,
   onUpdateStatus,
+  onReservationCancelled,
   onEditSlot,
   onDeleteSlot,
   onAcknowledgeOverstay,
@@ -53,11 +59,109 @@ export default function SlotDetailPanel({
   const [overrideReason, setOverrideReason] = useState("");
 
   const activeTicket = selectedSlot?.active_ticket;
+  const openSession = selectedSlot?.open_session;
   const hasActiveTicket = Boolean(activeTicket);
   const activeTicketCode = activeTicket?.ticket_code || activeTicket?.code || null;
+  const activeTicketType = activeTicket?.ticket_type_name || activeTicket?.ticket_type || null;
   const reservedStatusLabel = "Đã đặt trước";
   const isMaintenanceWithActiveTicket =
     selectedSlot?.status === "MAINTENANCE" && hasActiveTicket;
+
+  const slotKindLabel = (() => {
+    const kind = selectedSlot?.slot_kind || selectedSlot?.type;
+    if (kind === "PRIORITY") return "Ưu tiên";
+    if (kind === "EV_CHARGING") return "Sạc điện EV";
+    return "Tiêu chuẩn";
+  })();
+
+  const customerDisplayName =
+    selectedSlot?.reservedBy ||
+    openSession?.customer_name ||
+    (selectedSlot?.status === "OCCUPIED" || selectedSlot?.status === "CHARGING"
+      ? "Khách vãng lai"
+      : "—");
+
+  const entryTimeFormatted = openSession?.entry_time
+    ? new Date(openSession.entry_time).toLocaleString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+      })
+    : null;
+
+  const showCustomerSection =
+    selectedSlot?.status !== "AVAILABLE" ||
+    Boolean(selectedSlot?.licensePlate && selectedSlot.licensePlate !== "—") ||
+    Boolean(selectedSlot?.reservedBy) ||
+    hasActiveTicket;
+
+  const [isCancellingReservation, setIsCancellingReservation] = useState(false);
+  const [cancelReservationError, setCancelReservationError] = useState(null);
+  const [cancelReservationSuccess, setCancelReservationSuccess] = useState(null);
+  const [showCancelReservationConfirm, setShowCancelReservationConfirm] = useState(false);
+  const [reservationPolicy, setReservationPolicy] = useState(null);
+
+  useEffect(() => {
+    if (selectedSlot?.status !== "RESERVED") return;
+    let active = true;
+    getReservationPolicy()
+      .then((data) => {
+        if (active && data) setReservationPolicy(data);
+      })
+      .catch((err) => {
+        console.warn("Failed to load reservation policy:", err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedSlot?.status]);
+
+  const activeReservationId =
+    selectedSlot?.reservationId ||
+    selectedSlot?.activeReservationId ||
+    selectedSlot?.active_reservation_id ||
+    selectedSlot?.reservation?.id ||
+    null;
+
+  const handleConfirmCancelReservation = async () => {
+    setIsCancellingReservation(true);
+    setCancelReservationError(null);
+    try {
+      let targetReservationId = activeReservationId;
+      if (!targetReservationId && selectedSlot?.id) {
+        const res = await getReservations({ slot_id: selectedSlot.id, status: "ACTIVE" });
+        const list = res?.results || res?.data || (Array.isArray(res) ? res : []);
+        if (list.length > 0) {
+          targetReservationId = list[0].id;
+        }
+      }
+      if (!targetReservationId) {
+        setCancelReservationError(
+          "Ô đỗ này không có lịch đặt chỗ hiệu lực (có thể được gán thủ công). Vui lòng chuyển trạng thái về Trống."
+        );
+        setShowCancelReservationConfirm(false);
+        return;
+      }
+      const result = await cancelReservation(targetReservationId);
+      setShowCancelReservationConfirm(false);
+      if (typeof onReservationCancelled === "function") {
+        await onReservationCancelled();
+      }
+      const refunded = Number(result?.deposit_amount || reservationPolicy?.deposit_amount || 0);
+      setCancelReservationSuccess(
+        refunded > 0
+          ? `Đã hủy đặt chỗ thành công. Đã hoàn ${refunded.toLocaleString("vi-VN")}đ tiền cọc về ví.`
+          : "Đã hủy đặt chỗ thành công."
+      );
+    } catch (err) {
+      setCancelReservationError(
+        err?.message || "Không thể hủy đặt chỗ. Vui lòng thử lại."
+      );
+    } finally {
+      setIsCancellingReservation(false);
+    }
+  };
 
   const getStatusActionState = (targetStatus) => {
     const currentStatus = selectedSlot?.status;
@@ -169,7 +273,7 @@ export default function SlotDetailPanel({
               Mã ô đỗ
             </span>
             <span className="text-2xl font-extrabold text-slate-900 font-mono">
-              {selectedSlot?.id}
+              {selectedSlot?.code || selectedSlot?.label || selectedSlot?.id}
             </span>
           </div>
           <span
@@ -189,6 +293,14 @@ export default function SlotDetailPanel({
           </span>
         </div>
 
+        {(selectedSlot?.statusReason || selectedSlot?.status_reason) &&
+          selectedSlot?.status !== "AVAILABLE" && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              <span className="font-semibold text-slate-800">Lý do gán thủ công: </span>
+              <span>{selectedSlot.statusReason || selectedSlot.status_reason}</span>
+            </div>
+          )}
+
         {/* Banner cảnh báo nếu xe đỗ quá giờ */}
         {selectedSlot?.isOverstay && (
           <OverstayAlertBanner
@@ -198,8 +310,8 @@ export default function SlotDetailPanel({
           />
         )}
 
-        {/* Thuộc tính ô đỗ */}
-        <div className="space-y-2.5 text-xs">
+        {/* Thuộc tính vị trí ô đỗ */}
+        <div className="space-y-2 text-xs">
           <div className="flex items-center justify-between py-1 border-b border-slate-50">
             <span className="text-slate-400">Bãi đỗ xe</span>
             <span className="font-semibold text-slate-800">
@@ -207,56 +319,163 @@ export default function SlotDetailPanel({
             </span>
           </div>
           <div className="flex items-center justify-between py-1 border-b border-slate-50">
-            <span className="text-slate-400">Tầng</span>
+            <span className="text-slate-400">Tầng / Khu vực</span>
             <span className="font-semibold text-slate-800">
-              {selectedSlot?.floor}
+              {selectedSlot?.floor} — Khu {selectedSlot?.zone}
             </span>
           </div>
           <div className="flex items-center justify-between py-1 border-b border-slate-50">
-            <span className="text-slate-400">Khu vực</span>
-            <span className="font-semibold text-slate-800">
-              {selectedSlot?.zone}
-            </span>
+            <span className="text-slate-400">Loại ô đỗ</span>
+            <span className="font-semibold text-slate-800">{slotKindLabel}</span>
           </div>
-          <div className="flex items-center justify-between py-1 border-b border-slate-50">
-            <span className="text-slate-400">Biển số xe</span>
-            <span className="font-bold text-slate-900 font-mono">
-              {selectedSlot?.licensePlate}
-            </span>
-          </div>
-          {selectedSlot?.duration && (
-            <div className="flex items-center justify-between py-1 border-b border-slate-50">
-              <span className="text-slate-400">Thời gian đỗ</span>
-              <span
-                className={`font-mono text-xs font-semibold ${
-                  selectedSlot?.isOverstay
-                    ? "text-rose-600 font-bold"
-                    : "text-slate-800"
-                }`}
-              >
-                {selectedSlot?.duration}
+
+          {/* Thông tin Khách hàng & Phương tiện */}
+          {showCustomerSection && (
+            <div className="pt-2 space-y-2">
+              <span className="block text-2xs font-semibold uppercase tracking-wider text-slate-400">
+                Khách hàng & Phương tiện
               </span>
+              <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                <span className="text-slate-400">
+                  {selectedSlot?.status === "RESERVED" ? "Người đặt trước" : "Khách hàng"}
+                </span>
+                <span className="font-semibold text-slate-800">{customerDisplayName}</span>
+              </div>
+              {selectedSlot?.reservedPhone && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Số điện thoại</span>
+                  <a
+                    href={`tel:${selectedSlot.reservedPhone}`}
+                    className="font-mono font-semibold text-blue-600 hover:underline"
+                  >
+                    {selectedSlot.reservedPhone}
+                  </a>
+                </div>
+              )}
+              <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                <span className="text-slate-400">Biển số xe</span>
+                <span className="font-bold text-slate-900 font-mono">
+                  {selectedSlot?.licensePlate || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                <span className="text-slate-400">Loại xe</span>
+                <span className="font-semibold text-slate-800">
+                  {selectedSlot?.vehicle_type || selectedSlot?.open_session?.vehicle_type || selectedSlot?.active_reservation?.vehicle_type || selectedSlot?.vehicleType || "—"}
+                </span>
+              </div>
             </div>
           )}
-          <div className="flex items-center justify-between py-1 border-b border-slate-50">
-            <span className="text-slate-400">Loại xe</span>
-            <span className="font-semibold text-slate-800">
-              {selectedSlot?.vehicleType}
-            </span>
-          </div>
-          <div className="flex items-center justify-between py-1 border-b border-slate-50">
-            <span className="text-slate-400">Người đặt</span>
-            <span className="text-slate-600 font-mono">
-              {selectedSlot?.reservedBy}
-            </span>
-          </div>
+
+          {/* Thông tin Phiên đỗ / Đặt chỗ / Vé */}
+          {(entryTimeFormatted ||
+            selectedSlot?.duration ||
+            (selectedSlot?.status === "RESERVED" && selectedSlot?.reservedTime) ||
+            activeTicketCode) && (
+            <div className="pt-2 space-y-2">
+              <span className="block text-2xs font-semibold uppercase tracking-wider text-slate-400">
+                Thông tin phiên & Vé
+              </span>
+              {entryTimeFormatted && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Giờ xe vào</span>
+                  <span className="font-mono text-slate-800">{entryTimeFormatted}</span>
+                </div>
+              )}
+              {openSession?.entry_gate && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Cổng vào</span>
+                  <span className="font-semibold text-slate-800">{openSession.entry_gate}</span>
+                </div>
+              )}
+              {selectedSlot?.duration && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Thời gian đỗ</span>
+                  <span
+                    className={`font-mono text-xs font-semibold ${
+                      selectedSlot?.isOverstay ? "text-rose-600 font-bold" : "text-slate-800"
+                    }`}
+                  >
+                    {selectedSlot?.duration}
+                  </span>
+                </div>
+              )}
+              {selectedSlot?.status === "RESERVED" && selectedSlot?.reservedTime && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Thời gian đặt</span>
+                  <span className="font-mono text-slate-800">{selectedSlot.reservedTime}</span>
+                </div>
+              )}
+              {activeTicketCode && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Vé hiệu lực</span>
+                  <span className="font-mono font-semibold text-emerald-700">
+                    {activeTicketCode}
+                    {activeTicketType ? ` (${activeTicketType})` : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center justify-between py-1">
             <span className="text-slate-400">Ghi chú</span>
             <span className="text-slate-600 font-mono">
-              {selectedSlot?.note}
+              {selectedSlot?.note || "—"}
             </span>
           </div>
+
+          {selectedSlot?.status === "RESERVED" && Boolean(activeReservationId) && (
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              {reservationPolicy && (
+                <p className="text-3xs text-slate-500">
+                  Khách hàng chỉ được tự hủy trước giờ nhận chỗ tối thiểu{" "}
+                  <strong>{reservationPolicy.cancel_cutoff_minutes} phút</strong>{" "}
+                  (hoàn {reservationPolicy.refund_percent}% tiền cọc về ví). Đặt chỗ đã hết hạn (EXPIRED) không thể hủy và không được hoàn cọc.
+                </p>
+              )}
+              {cancelReservationError && (
+                <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-3xs">
+                  {cancelReservationError}
+                </div>
+              )}
+              {cancelReservationSuccess && (
+                <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-3xs">
+                  {cancelReservationSuccess}
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                className="w-full"
+                disabled={isCancellingReservation}
+                onClick={() => {
+                  setCancelReservationError(null);
+                  setShowCancelReservationConfirm(true);
+                }}
+              >
+                {isCancellingReservation ? "Đang hủy..." : "Hủy đặt chỗ"}
+              </Button>
+            </div>
+          )}
         </div>
+
+        <ConfirmModal
+          isOpen={showCancelReservationConfirm}
+          onClose={() => setShowCancelReservationConfirm(false)}
+          onConfirm={handleConfirmCancelReservation}
+          title="Xác nhận hủy đặt chỗ"
+          message={
+            reservationPolicy
+              ? `Bạn có chắc chắn muốn hủy đặt chỗ ô này? Nếu hủy trước ${reservationPolicy.cancel_cutoff_minutes} phút, tiền cọc ${Number(reservationPolicy.deposit_amount || 0).toLocaleString("vi-VN")}đ sẽ được hoàn ${reservationPolicy.refund_percent}% về ví.`
+              : "Bạn có chắc chắn muốn hủy đặt chỗ ô này?"
+          }
+          confirmText="Xác nhận hủy"
+          cancelText="Đóng"
+          variant="danger"
+          isLoading={isCancellingReservation}
+        />
 
         {/* Nút hành động */}
         {isManager && (
@@ -373,7 +592,7 @@ export default function SlotDetailPanel({
                     <Clock className="w-4 h-4 text-slate-500 shrink-0" />
                     <span>Gán thủ công: Đã đặt trước</span>
                   </span>
-                  {selectedSlot?.status === "RESERVED" && (
+                  {selectedSlot?.status === "RESERVED" && Boolean(activeReservationId) && (
                     <span className="text-3xs text-slate-500 font-normal">Hiện tại</span>
                   )}
                 </button>
@@ -405,7 +624,9 @@ export default function SlotDetailPanel({
         confirmText="Xác nhận"
         cancelText="Hủy"
       >
-        {(pendingStatus === "OCCUPIED" || pendingStatus === "RESERVED") && (
+        {(pendingStatus === "OCCUPIED" ||
+          pendingStatus === "RESERVED" ||
+          pendingStatus === "MAINTENANCE") && (
           <div className="space-y-3 mt-2">
             {pendingStatus === "OCCUPIED" && selectedSlot?.status === "RESERVED" && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
@@ -432,6 +653,20 @@ export default function SlotDetailPanel({
                 maxLength={200}
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {["Lỗi cảm biến", "Xe đỗ nhầm ô", "Bảo trì định kỳ", "Khách ưu tiên"].map(
+                  (preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setOverrideReason(preset)}
+                      className="px-2 py-1 text-[11px] rounded-md border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                    >
+                      {preset}
+                    </button>
+                  )
+                )}
+              </div>
             </div>
           </div>
         )}

@@ -6,6 +6,7 @@ import {
 import { checkIsManager } from "../../../constants/roleConstants.js";
 import { useCurrentUser } from "../../../hooks/useCurrentUser.js";
 import { formatTimeVN } from "../../../utils/formatDateTime.js";
+import { resolveTicketTypeLabel } from "../../../utils/parking/plateScanMapper.js";
 
 const UNKNOWN_ENTRY_TIME_LABEL = "Chưa rõ giờ vào";
 const MIN_WAIVER_REASON_LENGTH = 10;
@@ -100,6 +101,11 @@ export default function ExitLanePanel({
   const isPackageOverage =
     hasBackendPreview && backendFeePreview.fee_breakdown_mode === "PACKAGE_OVERAGE";
 
+  const ticketTypeLabel = resolveTicketTypeLabel(
+    matchedVehicle || backendFeePreview,
+    isTicketActive
+  );
+
   // Cước phí và nhãn hiển thị: Ưu tiên Backend Fee Preview (Single Source of Truth), tự động fallback sang exitFeeCalc
   let displayFeeText = "—";
   let displayFeeAmount = 0;
@@ -110,7 +116,7 @@ export default function ExitLanePanel({
     displayFeeAmount = 0;
     isZeroFee = true;
   } else if (isTicketActive) {
-    displayFeeText = "0đ (Vé tháng có hiệu lực)";
+    displayFeeText = `0đ (${ticketTypeLabel} có hiệu lực)`;
     displayFeeAmount = 0;
     isZeroFee = true;
   } else if (hasBackendPreview) {
@@ -147,7 +153,7 @@ export default function ExitLanePanel({
   const displayBreakdown = isFeeExempt
     ? `Miễn cước đặc cách: ${waiverReason.trim() || "Chưa nhập lý do"}`
     : isTicketActive
-    ? "Được đài thọ bởi vé tháng hiệu lực"
+    ? `Được đài thọ bởi ${ticketTypeLabel.toLowerCase()} hiệu lực`
     : !hasValidEntryTime
     ? "Chưa xác định được thời gian vào bãi"
     : isPackageOverage

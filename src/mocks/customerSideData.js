@@ -38,7 +38,7 @@ export const MOCK_CUSTOMERS = [
         "brand": "VinFast",
         "model_name": "VF8",
         "vehicle_type": "EV",
-        "vehicle_type_name": "Xe điện",
+        "vehicle_type_name": "Ô tô điện",
         "color": "Trắng",
         "ticket": {
           "ticket_type": "YEARLY",

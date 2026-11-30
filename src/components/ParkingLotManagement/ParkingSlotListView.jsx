@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { getSlotTypeLabel } from "../../constants/parkingLotConstants";
 import {
   CheckCircle2,
   Car,
@@ -100,11 +101,9 @@ export default function ParkingSlotListView({
         minWidth: 140,
         accessor: (slot) => (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-2xs font-medium bg-slate-100 text-slate-700">
-            {slot.type === "PRIORITY"
-              ? "Xe ưu tiên"
-              : slot.type === "EV_CHARGING" || slot.slot_kind === "EV_CHARGING"
-              ? "Trạm sạc xe điện (EV)"
-              : "Ô tô tiêu chuẩn"}
+            {getSlotTypeLabel(
+              slot.slot_kind === "EV_CHARGING" ? "EV_CHARGING" : slot.type
+            )}
           </span>
         ),
       },

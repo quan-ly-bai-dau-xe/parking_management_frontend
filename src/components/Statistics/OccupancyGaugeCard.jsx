@@ -128,7 +128,7 @@ export default function OccupancyGaugeCard({ occupancy }) {
               </dd>
             </div>
             <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
-              <dt className="text-slate-500">Đang sạc xe điện</dt>
+              <dt className="text-slate-500">Đang sạc ô tô điện</dt>
               <dd className="font-bold text-blue-700 tabular-nums mt-0.5">
                 {chargingSlots}
               </dd>

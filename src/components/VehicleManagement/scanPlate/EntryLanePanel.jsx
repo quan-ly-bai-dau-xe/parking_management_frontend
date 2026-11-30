@@ -1,3 +1,4 @@
+import { useState } from "react";
 import VehicleMatchedInfoCard from "./VehicleMatchedInfoCard";
 import ParkingSlotPicker from "../../common/parking/ParkingSlotPicker";
 import QrCodeSvg from "../../common/QrCodeSvg";
@@ -37,6 +38,19 @@ export default function EntryLanePanel({
   pendingRemainingSeconds = 0,
   quickRegisterUrl = "",
 }) {
+  const [isOverridingSlot, setIsOverridingSlot] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const fixedSlotId = matchedVehicle?.parkingSlot?.slotId ?? matchedVehicle?.parkingSlot?.id;
+  const hasFixedSlot = Boolean(fixedSlotId || matchedVehicle?.parkingSlot?.display);
+
+  const resetKey = `${matchedVehicle?.id ?? ""}-${fixedSlotId ?? ""}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    setIsOverridingSlot(false);
+    setOverrideReason("");
+  }
+
   const progressPercent = Math.min(
     100,
     Math.max(0, (Number(pendingRemainingSeconds || 0) / (15 * 60)) * 100)
@@ -136,31 +150,77 @@ export default function EntryLanePanel({
           </span>
         </div>
 
-        {matchedVehicle?.parkingSlot?.display && (
-          <div className="p-2 bg-emerald-50/70 border border-emerald-200 rounded-lg flex items-center justify-between text-2xs">
+        {hasFixedSlot && (
+          <div className="p-2 bg-emerald-50/70 border border-emerald-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-2xs">
             <div className="flex items-center gap-1.5">
               <span className="text-emerald-600 font-bold">✓</span>
               <span className="text-slate-700">Ô đăng ký cố định:</span>
+              <span className="font-mono font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
+                {matchedVehicle.parkingSlot.display}
+              </span>
             </div>
-            <span className="font-mono font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
-              {matchedVehicle.parkingSlot.display}
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (isOverridingSlot) {
+                  setIsOverridingSlot(false);
+                  setOverrideReason("");
+                  if (fixedSlotId) setSelectedSlotId(fixedSlotId);
+                } else {
+                  setIsOverridingSlot(true);
+                }
+              }}
+              className="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-3xs font-semibold transition cursor-pointer"
+            >
+              {isOverridingSlot ? "Dùng lại ô cố định" : "Đổi ô (Ngoại lệ)"}
+            </button>
           </div>
         )}
 
-        <div className="space-y-1">
-          <label className="block text-3xs font-medium text-slate-600">
-            Chọn ô đỗ thực tế khi vào:
-          </label>
-          <ParkingSlotPicker
-            availableSlots={availableSlots}
-            selectedSlotId={selectedSlotId}
-            onSelectSlot={(id) => setSelectedSlotId(id)}
-            isLoading={isLoadingSlots}
-            maxHeight="max-h-[140px]"
-            columns="grid-cols-4 sm:grid-cols-6"
-          />
-        </div>
+        {!hasFixedSlot || isOverridingSlot ? (
+          <div className="space-y-2">
+            {isOverridingSlot && (
+              <div className="space-y-1">
+                <label className="block text-3xs font-medium text-amber-700">
+                  Lý do đổi ô ngoại lệ (bắt buộc):
+                </label>
+                <select
+                  value={overrideReason}
+                  onChange={(e) => setOverrideReason(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-2xs border border-amber-300 bg-amber-50/50 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                  <option value="">-- Chọn lý do đổi ô --</option>
+                  <option value="Ô cố định bị xe khác chiếm chỗ">Ô cố định bị xe khác chiếm chỗ</option>
+                  <option value="Ô cố định đang bảo trì / sự cố">Ô cố định đang bảo trì / sự cố</option>
+                  <option value="Khách hàng yêu cầu đổi tạm">Khách hàng yêu cầu đổi tạm</option>
+                  <option value="Điều phối vận hành tại cổng">Điều phối vận hành tại cổng</option>
+                </select>
+              </div>
+            )}
+
+            {(!isOverridingSlot || overrideReason) && (
+              <div className="space-y-1">
+                <label className="block text-3xs font-medium text-slate-600">
+                  {isOverridingSlot
+                    ? "Chọn ô đỗ thay thế (chỉ áp dụng cho lượt này):"
+                    : "Chọn ô đỗ thực tế khi vào:"}
+                </label>
+                <ParkingSlotPicker
+                  availableSlots={availableSlots}
+                  selectedSlotId={selectedSlotId}
+                  onSelectSlot={(id) => setSelectedSlotId(id)}
+                  isLoading={isLoadingSlots}
+                  maxHeight="max-h-[140px]"
+                  columns="grid-cols-4 sm:grid-cols-6"
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-3xs text-slate-500 italic">
+            Hệ thống tự động giữ nguyên ô đăng ký cố định cho lượt vào này.
+          </p>
+        )}
 
         {/* Warning open session */}
         {hasOpenSession && (
@@ -192,8 +252,15 @@ export default function EntryLanePanel({
         </span>
         <button
           type="button"
-          disabled={isActionPending || isBlacklisted || !detectedPlate || hasOpenSession || availableSlots.length === 0}
-          onClick={onConfirmEntry}
+          disabled={
+            isActionPending ||
+            isBlacklisted ||
+            !detectedPlate ||
+            hasOpenSession ||
+            availableSlots.length === 0 ||
+            (isOverridingSlot && !overrideReason)
+          }
+          onClick={() => onConfirmEntry?.(isOverridingSlot ? overrideReason : null)}
           className="px-4 py-2 text-white rounded-xl font-semibold text-xs shadow-xs transition-colors flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
           {isActionPending ? (

@@ -131,7 +131,7 @@ export default function AppTopHeader({
   }, [isAuthenticated, isCustomerRole]);
 
   useEffect(() => {
-    if (!isAuthenticated || isCustomerRole || !isNotificationOpen) {
+    if (!isAuthenticated || isCustomerRole) {
       return undefined;
     }
     if (normalizedRole !== "EMPLOYEE" && normalizedRole !== "MANAGER" && normalizedRole !== "ADMIN") {
@@ -145,13 +145,13 @@ export default function AppTopHeader({
           setNotifications(items);
         }
       })
-      .catch(() => {
-        // Ignore transient staff notification errors
+      .catch((err) => {
+        console.warn("Failed to fetch live notifications:", err);
       });
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, isCustomerRole, isNotificationOpen, normalizedRole]);
+  }, [isAuthenticated, isCustomerRole, normalizedRole]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {

@@ -1,5 +1,9 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
+  resolveCheckInSlot,
+  resolveConfirmedSlotCode,
+} from "../../utils/parking/slotSelection";
+import {
   validateVehicleEntry,
   checkInVehicle,
   checkOutVehicle,
@@ -736,8 +740,7 @@ export default function GateCameraControlModal({
         if (!isCancelled && Array.isArray(slots) && slots.length > 0) {
           setAvailableSlots(slots);
           const assignedId = matchedVehicle?.parkingSlot?.slotId;
-          const assignedExists = slots.some((s) => s.id === assignedId);
-          setSelectedSlotId(assignedExists ? assignedId : slots[0].id);
+          setSelectedSlotId(assignedId || slots[0].id);
         } else if (!isCancelled) {
           setAvailableSlots([]);
           setSelectedSlotId(null);
@@ -1045,16 +1048,15 @@ export default function GateCameraControlModal({
       // Preserve upstream explicit slot selection + Anti-Passback guard (no silent force-close)
       // while allowing fixed-ticket assignedSlotId fallback when selectedSlotId is unset.
       const assignedSlotId = matchedVehicle?.parkingSlot?.slotId;
-      const chosenSlot =
-        availableSlots.find((s) => s.id === selectedSlotId) ||
-        (assignedSlotId ? availableSlots.find((s) => s.id === assignedSlotId) : null) ||
-        availableSlots[0] ||
-        null;
-      if (!chosenSlot) {
+      const { chosenSlot, targetSlotId } = resolveCheckInSlot({
+        availableSlots,
+        selectedSlotId,
+        assignedSlotId,
+      });
+      if (!targetSlotId) {
         setErrorMessage("⚠️ Vui lòng chọn một vị trí đỗ khả dụng trước khi xác nhận vào bãi.");
         return;
       }
-      const targetSlotId = chosenSlot.id;
 
       // Sửa lỗi nghiêm trọng G-FE-01: TUYỆT ĐỐI KHÔNG gửi chuỗi Base64 Data URL từ canvas
       let entryImageUrl = null;
@@ -1155,8 +1157,16 @@ export default function GateCameraControlModal({
         );
       }
 
+      const confirmedSlotCode = resolveConfirmedSlotCode({
+        checkInResult,
+        checkedInSession,
+        chosenSlot,
+        matchedVehicle,
+      });
       setActionSuccessMessage(
-        `✓ Đã Check-in thành công! Mở barrier mời xe vào ô ${chosenSlot ? chosenSlot.code : "A-01"}.`
+        confirmedSlotCode
+          ? `✓ Đã Check-in thành công! Mở barrier mời xe vào ô ${confirmedSlotCode}.`
+          : "✓ Đã Check-in thành công! Mở barrier mời xe vào bãi."
       );
 
       if (onSessionChange) {

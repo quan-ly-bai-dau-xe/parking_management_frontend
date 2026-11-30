@@ -17,7 +17,7 @@ function getDisplayTicketType(item) {
     return item?.hasActiveTicket ? "Vé tháng" : "Vé lượt";
   }
   const upper = String(raw).trim().toUpperCase();
-  if (upper === "DAILY") return "Vé lượt";
+  if (upper === "DAILY") return "Vé ngày";
   if (upper === "MONTHLY") return "Vé tháng";
   if (upper === "QUARTERLY") return "Vé quý";
   if (upper === "YEARLY") return "Vé năm";
@@ -134,21 +134,35 @@ export default function ParkingHistoryTable({
                   <div className="col-span-1">
                     <div className="flex flex-col">
                       {isOngoing && item.estimatedFee ? (
-                        <>
-                          <span
-                            className="font-semibold text-amber-700"
-                            title={`Tạm tính dựa trên thời gian đỗ thực tế: ${item.estimatedFee.calculationBreakdown}`}
-                          >
-                            ~{item.estimatedFee.feeFormatted}
-                          </span>
-                          <span className="text-[10px] text-amber-600/80">
-                            {item.estimatedFee.hasPackageCoverage && item.estimatedFee.overageHours > 0
-                              ? "(Tạm tính vượt hạn)"
-                              : item.estimatedFee.isCapped
-                              ? "(Đã áp trần)"
-                              : "(Tạm tính)"}
-                          </span>
-                        </>
+                        item.estimatedFee.isCoveredByTicket ? (
+                          <>
+                            <span
+                              className="font-semibold text-emerald-600"
+                              title={item.estimatedFee.calculationBreakdown}
+                            >
+                              0đ
+                            </span>
+                            <span className="text-[10px] font-medium text-emerald-600/80">
+                              ({item.ticketType || "Vé gói"})
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span
+                              className="font-semibold text-amber-700"
+                              title={`Tạm tính dựa trên thời gian đỗ thực tế: ${item.estimatedFee.calculationBreakdown}`}
+                            >
+                              ~{item.estimatedFee.feeFormatted}
+                            </span>
+                            <span className="text-[10px] text-amber-600/80">
+                              {item.estimatedFee.hasPackageCoverage && item.estimatedFee.overageHours > 0
+                                ? "(Tạm tính vượt hạn)"
+                                : item.estimatedFee.isCapped
+                                ? "(Đã áp trần)"
+                                : "(Tạm tính)"}
+                            </span>
+                          </>
+                        )
                       ) : (
                         <>
                           <span className="font-semibold text-emerald-600">

@@ -779,6 +779,78 @@ export async function checkOutVehicle({
  * @param {Object} [params.slotData] - Dữ liệu ô đỗ (code, floor, zone, display)
  * @returns {Promise<Object>}
  */
+async function resolveOpenSessionId(sessionId, licensePlate) {
+  if (sessionId || !licensePlate || isMockEnabled()) return sessionId;
+  try {
+    const normalizedPlate = String(licensePlate).replace(/[\s.-]/g, "").toUpperCase();
+    const res = await apiClient(
+      `/api/v1/parking/sessions/?status=open&license_plate=${encodeURIComponent(licensePlate)}`
+    );
+    const list = Array.isArray(res) ? res : res?.results || res?.data || [];
+    const match = list.find((s) => {
+      const sPlate = String(s.license_plate || s.licensePlate || s.vehicle?.license_plate || "")
+        .replace(/[\s.-]/g, "")
+        .toUpperCase();
+      return sPlate === normalizedPlate && !s.exit_time && !s.exitTime;
+    });
+    return match?.id || null;
+  } catch (err) {
+    console.warn("Could not lookup open session by licensePlate:", err);
+    return null;
+  }
+}
+
+async function syncMockSessionSlot({ sessionId, licensePlate, vehicleId, slotId, slotData }) {
+  const slotDisplay =
+    slotData?.display ||
+    `${slotData?.floor || ""} · ${slotData?.zone || ""} · Slot ${slotData?.code || slotId}`;
+  const slotCode = slotData?.code || `Slot ${slotId}`;
+  let oldSlotId = null;
+
+  if (Array.isArray(mockParkingHistory)) {
+    const targetSession = mockParkingHistory.find(
+      (s) =>
+        (sessionId && (s.id === sessionId || s.sessionCode === sessionId)) ||
+        (licensePlate && s.licensePlate === licensePlate && !s.exitTime)
+    );
+    if (targetSession) {
+      oldSlotId = targetSession.slotId || null;
+      targetSession.slotId = slotId;
+      targetSession.slotCode = slotCode;
+      targetSession.slotDisplay = slotDisplay;
+      targetSession.status = "in_progress";
+    }
+  }
+
+  if (Array.isArray(mockVehicles)) {
+    const targetVeh = mockVehicles.find(
+      (v) =>
+        (licensePlate && v.licensePlate === licensePlate) ||
+        (vehicleId && (v.id === vehicleId || v.code === vehicleId))
+    );
+    if (targetVeh) {
+      oldSlotId = oldSlotId || targetVeh.parkingSlot?.slotId || null;
+      targetVeh.parkingSlot = {
+        slotId,
+        slot: slotCode,
+        display: slotDisplay,
+        floor: slotData?.floor || "",
+        zone: slotData?.zone || "",
+      };
+      targetVeh.status = "parked";
+    }
+  }
+
+  try {
+    if (oldSlotId && Number(oldSlotId) !== slotId) {
+      await updateSlotStatus(Number(oldSlotId), { status: "AVAILABLE", plate: null });
+    }
+    await updateSlotStatus(slotId, { status: "OCCUPIED", plate: licensePlate });
+  } catch (slotErr) {
+    console.warn("Could not update slot status via API:", slotErr);
+  }
+}
+
 export async function assignSlotToSession({
   sessionId,
   licensePlate,
@@ -791,75 +863,27 @@ export async function assignSlotToSession({
   }
 
   const cleanSlotId = Number(slotId);
-  let apiSuccess = false;
-  let resultData = null;
 
-  // 1. Thử gọi API Backend nếu có sessionId
-  if (sessionId) {
-    try {
-      resultData = await apiClient(`/api/v1/parking/sessions/${sessionId}/`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slot_id: cleanSlotId }),
-      });
-      apiSuccess = true;
-    } catch (err) {
-      console.warn("Backend PATCH session endpoint not available, falling back to local sync:", err);
-    }
+  if (isMockEnabled()) {
+    await syncMockSessionSlot({ sessionId, licensePlate, vehicleId, slotId: cleanSlotId, slotData });
+    return { success: true, slotId: cleanSlotId, apiSuccess: false, data: null };
   }
 
-  // 2. Đồng bộ mockParkingHistory
-  if (Array.isArray(mockParkingHistory)) {
-    const targetSession = mockParkingHistory.find(
-      (s) =>
-        (sessionId && (s.id === sessionId || s.sessionCode === sessionId)) ||
-        (licensePlate && s.licensePlate === licensePlate && !s.exitTime)
-    );
-    if (targetSession) {
-      targetSession.slotId = cleanSlotId;
-      targetSession.slotCode = slotData?.code || `Slot ${cleanSlotId}`;
-      targetSession.slotDisplay =
-        slotData?.display ||
-        `${slotData?.floor || ""} · ${slotData?.zone || ""} · Slot ${slotData?.code || cleanSlotId}`;
-      targetSession.status = "in_progress";
-    }
+  const resolvedSessionId = await resolveOpenSessionId(sessionId, licensePlate);
+  if (!resolvedSessionId) {
+    throw new Error("Không tìm thấy phiên gửi xe đang hoạt động để cập nhật vị trí đỗ.");
   }
 
-  // 3. Đồng bộ mockVehicles
-  if (Array.isArray(mockVehicles)) {
-    const targetVeh = mockVehicles.find(
-      (v) =>
-        (licensePlate && v.licensePlate === licensePlate) ||
-        (vehicleId && (v.id === vehicleId || v.code === vehicleId))
-    );
-    if (targetVeh) {
-      targetVeh.parkingSlot = {
-        slotId: cleanSlotId,
-        slot: slotData?.code || `Slot ${cleanSlotId}`,
-        display:
-          slotData?.display ||
-          `${slotData?.floor || ""} · ${slotData?.zone || ""} · Slot ${slotData?.code || cleanSlotId}`,
-        floor: slotData?.floor || "",
-        zone: slotData?.zone || "",
-      };
-      targetVeh.status = "parked";
-    }
-  }
-
-  // 4. Đồng bộ trạng thái ô đỗ thành OCCUPIED
-  try {
-    await updateSlotStatus(cleanSlotId, {
-      status: "OCCUPIED",
-      plate: licensePlate,
-    });
-  } catch (slotErr) {
-    console.warn("Could not update slot status via API:", slotErr);
-  }
+  const resultData = await apiClient(`/api/v1/parking/sessions/${resolvedSessionId}/`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slot_id: cleanSlotId }),
+  });
 
   return {
     success: true,
     slotId: cleanSlotId,
-    apiSuccess,
+    apiSuccess: true,
     data: resultData,
   };
 }

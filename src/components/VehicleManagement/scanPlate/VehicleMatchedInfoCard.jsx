@@ -55,7 +55,7 @@ export default function VehicleMatchedInfoCard({
     }
     const upper = String(rawTicketType).trim().toUpperCase();
     if (upper === "MONTHLY") return "Vé tháng";
-    if (upper === "DAILY") return "Vé lượt";
+    if (upper === "DAILY") return "Vé ngày";
     if (upper === "QUARTERLY") return "Vé quý";
     if (upper === "YEARLY") return "Vé năm";
     return String(rawTicketType).trim();

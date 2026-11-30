@@ -35,13 +35,16 @@ import {
   filterActiveCustomerSpots,
   parseCustomerSlotCode,
 } from "../components/ParkingLotManagement/customerSpotHelpers";
-import { INITIAL_STRUCTURE_LIST } from "../constants/parkingLotConstants";
+import {
+  INITIAL_STRUCTURE_LIST,
+  SLOT_TYPES,
+  getSlotTypeLabel,
+} from "../constants/parkingLotConstants";
 import { formatReservedTimeDisplay } from "../utils/formatDateTime";
 
 function getSlotTypeDisplayLabel(slotType, standardLabel = "Ô tô") {
-  if (slotType === "PRIORITY") return "Xe ưu tiên";
-  if (slotType === "EV_CHARGING") return "Trạm sạc xe điện (EV)";
-  return standardLabel;
+  if (!slotType || slotType === SLOT_TYPES.STANDARD) return standardLabel;
+  return getSlotTypeLabel(slotType);
 }
 
 export default function ParkingLotManagement() {
@@ -414,7 +417,7 @@ export default function ParkingLotManagement() {
           floor: matched.floor || selectedFloor,
           zone: matched.zone || selectedZone,
           licensePlate: matched.plate || matched.licensePlate || "—",
-          vehicleType: getSlotTypeDisplayLabel(matched.type || matched.slot_kind),
+          vehicleType: matched.vehicle_type || matched.open_session?.vehicle_type || matched.active_reservation?.vehicle_type || getSlotTypeDisplayLabel(matched.type || matched.slot_kind),
           reservedBy:
             matched.reservedBy ||
             (matched.reservedTime
@@ -439,7 +442,7 @@ export default function ParkingLotManagement() {
         floor: first.floor || selectedFloor,
         zone: first.zone || selectedZone,
         licensePlate: first.plate || first.licensePlate || "—",
-        vehicleType: getSlotTypeDisplayLabel(first.type || first.slot_kind),
+        vehicleType: first.vehicle_type || first.open_session?.vehicle_type || first.active_reservation?.vehicle_type || getSlotTypeDisplayLabel(first.type || first.slot_kind),
         reservedBy:
           first.reservedBy ||
           (first.reservedTime
@@ -582,7 +585,7 @@ export default function ParkingLotManagement() {
       floor: slot.floor || selectedFloor,
       zone: slot.zone || selectedZone,
       licensePlate: slot.plate || slot.licensePlate || "—",
-      vehicleType: getSlotTypeDisplayLabel(slot.type || slot.slot_kind),
+      vehicleType: slot.vehicle_type || slot.open_session?.vehicle_type || slot.active_reservation?.vehicle_type || getSlotTypeDisplayLabel(slot.type || slot.slot_kind),
       reservedBy:
         slot.reservedBy ||
         (slot.reservedTime
@@ -622,8 +625,10 @@ export default function ParkingLotManagement() {
               statusText,
               row_version: nextVersion,
               ...(actualStatus === "AVAILABLE"
-                ? { licensePlate: "—", plate: null, reservedBy: "—" }
-                : {}),
+                ? { licensePlate: "—", plate: null, reservedBy: "—", statusReason: null }
+                : options?.reason
+                  ? { statusReason: options.reason }
+                  : {}),
             };
           }
           return s;
@@ -638,8 +643,10 @@ export default function ParkingLotManagement() {
               statusText,
               row_version: nextVersion,
               ...(actualStatus === "AVAILABLE"
-                ? { licensePlate: "—", reservedBy: "—" }
-                : {}),
+                ? { licensePlate: "—", reservedBy: "—", statusReason: null }
+                : options?.reason
+                  ? { statusReason: options.reason }
+                  : {}),
             }
           : null
       );
@@ -714,6 +721,9 @@ export default function ParkingLotManagement() {
         status: updatedSlot.status,
         notes: updatedSlot.note || updatedSlot.notes || "",
       };
+      if (updatedSlot.statusReason?.trim()) {
+        payload.status_reason = updatedSlot.statusReason.trim();
+      }
 
       const res = await updateSlot(slotId, payload);
       if (!res?.success) {
@@ -1277,6 +1287,7 @@ export default function ParkingLotManagement() {
               selectedSlot={activeSelectedSlot}
               setSelectedSlot={setSelectedSlot}
               onUpdateStatus={handleUpdateSlotStatus}
+              onReservationCancelled={refetch}
               onEditSlot={handleOpenEditSlot}
               onDeleteSlot={handleOpenDeleteSlot}
               onAcknowledgeOverstay={handleAcknowledgeOverstay}

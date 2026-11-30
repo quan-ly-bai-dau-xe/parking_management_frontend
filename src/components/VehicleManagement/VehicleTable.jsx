@@ -3,6 +3,7 @@ import TableActions from "../common/table/TableActions";
 import VehicleTicketTypeBadge from "./VehicleTicketTypeBadge";
 import { DEFAULT_UNASSIGNED_SLOT_LABEL } from "../../constants/vehicleConstants";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { createIndexColumn } from "../../utils/tableHelpers";
 
 export default function VehicleTable({
   paginatedVehicles,
@@ -20,13 +21,7 @@ export default function VehicleTable({
   const { isManager: authIsManager } = useCurrentUser();
   const isManager = propIsManager ?? authIsManager;
   const columns = [
-    {
-      header: "STT",
-      accessor: (row, idx) => (currentPage - 1) * itemsPerPage + idx + 1,
-      align: "center",
-      headerAlign: "center",
-      className: "w-12 text-slate-400 font-medium text-center",
-    },
+    createIndexColumn(currentPage, itemsPerPage),
     {
       header: "Biển số xe",
       accessor: (row) => (

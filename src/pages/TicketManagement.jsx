@@ -148,14 +148,16 @@ export default function TicketManagement() {
           </span>
         }
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsCreateOpen(true)}
-            className="cursor-pointer"
-          >
-            + Thêm vé mới
-          </Button>
+          isManager ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              className="cursor-pointer"
+            >
+              + Thêm vé mới
+            </Button>
+          ) : null
         }
       />
 
