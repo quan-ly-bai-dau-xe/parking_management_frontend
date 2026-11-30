@@ -425,7 +425,7 @@ export default function SlotDetailPanel({
             </span>
           </div>
 
-          {selectedSlot?.status === "RESERVED" && (
+          {selectedSlot?.status === "RESERVED" && Boolean(activeReservationId) && (
             <div className="pt-2 border-t border-slate-100 space-y-2">
               {reservationPolicy && (
                 <p className="text-3xs text-slate-500">
@@ -592,7 +592,7 @@ export default function SlotDetailPanel({
                     <Clock className="w-4 h-4 text-slate-500 shrink-0" />
                     <span>Gán thủ công: Đã đặt trước</span>
                   </span>
-                  {selectedSlot?.status === "RESERVED" && (
+                  {selectedSlot?.status === "RESERVED" && Boolean(activeReservationId) && (
                     <span className="text-3xs text-slate-500 font-normal">Hiện tại</span>
                   )}
                 </button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import VehicleMatchedInfoCard from "./VehicleMatchedInfoCard";
 import ParkingSlotPicker from "../../common/parking/ParkingSlotPicker";
 import QrCodeSvg from "../../common/QrCodeSvg";
@@ -43,10 +43,13 @@ export default function EntryLanePanel({
   const fixedSlotId = matchedVehicle?.parkingSlot?.slotId ?? matchedVehicle?.parkingSlot?.id;
   const hasFixedSlot = Boolean(fixedSlotId || matchedVehicle?.parkingSlot?.display);
 
-  useEffect(() => {
+  const resetKey = `${matchedVehicle?.id ?? ""}-${fixedSlotId ?? ""}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
     setIsOverridingSlot(false);
     setOverrideReason("");
-  }, [matchedVehicle?.id, fixedSlotId]);
+  }
 
   const progressPercent = Math.min(
     100,
