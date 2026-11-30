@@ -11,9 +11,11 @@ import {
 } from "../components/CustomerManagement";
 import usePagination from "../hooks/usePagination";
 import useCustomerData from "../hooks/useCustomerData";
+import { useCurrentUser } from "../hooks/useCurrentUser";
 import { useToast } from "../context/ToastContext";
 
 export default function CustomerManagement() {
+  const { isManager } = useCurrentUser();
   const toast = useToast();
   const { customerData, setCustomerData, isLoading, errorMessage, fetchCustomerList } =
     useCustomerData();
@@ -98,8 +100,9 @@ export default function CustomerManagement() {
         onViewDetail: (row) => setDetailCustomer(row),
         onEdit: handleEditClick,
         onDeleteClick: handleDeleteClick,
+        isManager,
       }),
-    [handleEditClick, handleDeleteClick],
+    [handleEditClick, handleDeleteClick, isManager],
   );
 
   return (
@@ -108,9 +111,11 @@ export default function CustomerManagement() {
         title="Quản lý khách hàng"
         description="Quản lý danh sách khách hàng, thông tin định danh và phương tiện đăng ký."
         actions={
-          <Button variant="primary" size="sm" onClick={handleOpenCreateModal} className="cursor-pointer">
-            + Thêm khách hàng mới
-          </Button>
+          isManager ? (
+            <Button variant="primary" size="sm" onClick={handleOpenCreateModal} className="cursor-pointer">
+              + Thêm khách hàng mới
+            </Button>
+          ) : null
         }
       />
 

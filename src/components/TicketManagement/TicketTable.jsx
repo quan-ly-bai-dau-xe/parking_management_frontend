@@ -19,6 +19,7 @@ export default function TicketTable({
   onOpenEdit,
   onOpenRenew,
   onOpenDelete,
+  isManager = false,
 }) {
   const columns = useMemo(
     () => [
@@ -100,16 +101,19 @@ export default function TicketTable({
         header: "Thao tác",
         align: "center",
         headerAlign: "center",
-        accessor: (row) => (
-          <TableActions
-            actions={[
-              {
-                label: "Xem",
-                icon: "view",
-                onClick: () => onOpenDetail(row),
-                className: "text-blue-600 hover:text-blue-800",
-                title: "Xem chi tiết vé",
-              },
+        accessor: (row) => {
+          const actions = [
+            {
+              label: "Xem",
+              icon: "view",
+              onClick: () => onOpenDetail(row),
+              className: "text-blue-600 hover:text-blue-800",
+              title: "Xem chi tiết vé",
+            },
+          ];
+
+          if (isManager) {
+            actions.push(
               {
                 label: "Sửa",
                 icon: "edit",
@@ -131,12 +135,14 @@ export default function TicketTable({
                 className: "text-rose-600 hover:text-rose-800",
                 title: "Xóa vé",
               },
-            ]}
-          />
-        ),
+            );
+          }
+
+          return <TableActions actions={actions} />;
+        },
       },
     ],
-    [currentPage, itemsPerPage, onOpenDetail, onOpenEdit, onOpenRenew, onOpenDelete],
+    [currentPage, itemsPerPage, onOpenDetail, onOpenEdit, onOpenRenew, onOpenDelete, isManager],
   );
 
   const emptyContent = isLoading ? (
