@@ -164,6 +164,32 @@ function extractTicket(rawTicket = {}, source = {}, hasPlate = false) {
  * isVehicleTicketActive: Kiểm tra trạng thái hiệu lực của vé phương tiện (Vé tháng / Vé đăng ký)
  * Ngăn chặn hoàn toàn false-positive đối với vé lượt hoặc xe vãng lai.
  */
+import {
+  CASUAL_TICKET_TYPES,
+  TICKET_TYPE_LABELS,
+} from "../../constants/ticketConstants.js";
+
+export function resolveTicketTypeLabel(matchedVehicle, isTicketActive = false) {
+  const rawTicketType =
+    matchedVehicle?.ticket?.ticket_type_name ||
+    matchedVehicle?.ticket_type_name ||
+    matchedVehicle?.ticketType ||
+    matchedVehicle?.ticket?.type ||
+    "";
+
+  if (!rawTicketType || rawTicketType === "—") {
+    return isTicketActive ? "Vé gói" : "Vé lượt";
+  }
+
+  const trimmed = String(rawTicketType).trim();
+  return TICKET_TYPE_LABELS[trimmed.toUpperCase()] || trimmed;
+}
+
+export function isPackageTicketType(ticketType) {
+  if (!ticketType) return false;
+  return !CASUAL_TICKET_TYPES.has(String(ticketType).trim().toUpperCase());
+}
+
 export function isVehicleTicketActive(matchedVehicle, hasValidTicket = false) {
   if (hasValidTicket) return true;
   if (!matchedVehicle) return false;
@@ -275,7 +301,11 @@ export function mapParkingSession(raw) {
   // Tự động tính cước phí tạm tính & cảnh báo lưu bãi quá lâu nếu xe đang đỗ (in_progress)
   let estimatedFee = null;
   let overstayLevel = "normal";
-  const hasActiveTicket = Boolean(raw.has_active_ticket ?? raw.hasActiveTicket);
+  const resolvedTicketType =
+    raw.ticket_type_name || raw.ticketType || MAPPER_DEFAULTS.DEFAULT_TICKET_TYPE;
+  const hasActiveTicket = Boolean(
+    raw.has_active_ticket ?? raw.hasActiveTicket ?? isPackageTicketType(resolvedTicketType)
+  );
 
   if (status === MAPPER_DEFAULTS.STATUS_IN_PROGRESS && entryTimeRaw) {
     try {

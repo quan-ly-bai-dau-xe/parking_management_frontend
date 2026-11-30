@@ -417,7 +417,7 @@ export default function ParkingLotManagement() {
           floor: matched.floor || selectedFloor,
           zone: matched.zone || selectedZone,
           licensePlate: matched.plate || matched.licensePlate || "—",
-          vehicleType: getSlotTypeDisplayLabel(matched.type || matched.slot_kind),
+          vehicleType: matched.vehicle_type || matched.open_session?.vehicle_type || matched.active_reservation?.vehicle_type || getSlotTypeDisplayLabel(matched.type || matched.slot_kind),
           reservedBy:
             matched.reservedBy ||
             (matched.reservedTime
@@ -442,7 +442,7 @@ export default function ParkingLotManagement() {
         floor: first.floor || selectedFloor,
         zone: first.zone || selectedZone,
         licensePlate: first.plate || first.licensePlate || "—",
-        vehicleType: getSlotTypeDisplayLabel(first.type || first.slot_kind),
+        vehicleType: first.vehicle_type || first.open_session?.vehicle_type || first.active_reservation?.vehicle_type || getSlotTypeDisplayLabel(first.type || first.slot_kind),
         reservedBy:
           first.reservedBy ||
           (first.reservedTime
@@ -585,7 +585,7 @@ export default function ParkingLotManagement() {
       floor: slot.floor || selectedFloor,
       zone: slot.zone || selectedZone,
       licensePlate: slot.plate || slot.licensePlate || "—",
-      vehicleType: getSlotTypeDisplayLabel(slot.type || slot.slot_kind),
+      vehicleType: slot.vehicle_type || slot.open_session?.vehicle_type || slot.active_reservation?.vehicle_type || getSlotTypeDisplayLabel(slot.type || slot.slot_kind),
       reservedBy:
         slot.reservedBy ||
         (slot.reservedTime
@@ -1287,6 +1287,7 @@ export default function ParkingLotManagement() {
               selectedSlot={activeSelectedSlot}
               setSelectedSlot={setSelectedSlot}
               onUpdateStatus={handleUpdateSlotStatus}
+              onReservationCancelled={refetch}
               onEditSlot={handleOpenEditSlot}
               onDeleteSlot={handleOpenDeleteSlot}
               onAcknowledgeOverstay={handleAcknowledgeOverstay}

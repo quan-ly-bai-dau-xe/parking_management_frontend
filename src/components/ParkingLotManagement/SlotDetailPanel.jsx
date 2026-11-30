@@ -46,6 +46,7 @@ const STATUS_CONFIRM_CONFIG = {
 export default function SlotDetailPanel({
   selectedSlot,
   onUpdateStatus,
+  onReservationCancelled,
   onEditSlot,
   onDeleteSlot,
   onAcknowledgeOverstay,
@@ -97,6 +98,7 @@ export default function SlotDetailPanel({
 
   const [isCancellingReservation, setIsCancellingReservation] = useState(false);
   const [cancelReservationError, setCancelReservationError] = useState(null);
+  const [cancelReservationSuccess, setCancelReservationSuccess] = useState(null);
   const [showCancelReservationConfirm, setShowCancelReservationConfirm] = useState(false);
   const [reservationPolicy, setReservationPolicy] = useState(null);
 
@@ -141,11 +143,17 @@ export default function SlotDetailPanel({
         setShowCancelReservationConfirm(false);
         return;
       }
-      await cancelReservation(targetReservationId);
+      const result = await cancelReservation(targetReservationId);
       setShowCancelReservationConfirm(false);
-      if (typeof onUpdateStatus === "function") {
-        onUpdateStatus("AVAILABLE");
+      if (typeof onReservationCancelled === "function") {
+        await onReservationCancelled();
       }
+      const refunded = Number(result?.deposit_amount || reservationPolicy?.deposit_amount || 0);
+      setCancelReservationSuccess(
+        refunded > 0
+          ? `Đã hủy đặt chỗ thành công. Đã hoàn ${refunded.toLocaleString("vi-VN")}đ tiền cọc về ví.`
+          : "Đã hủy đặt chỗ thành công."
+      );
     } catch (err) {
       setCancelReservationError(
         err?.message || "Không thể hủy đặt chỗ. Vui lòng thử lại."
@@ -353,7 +361,7 @@ export default function SlotDetailPanel({
               <div className="flex items-center justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Loại xe</span>
                 <span className="font-semibold text-slate-800">
-                  {selectedSlot?.vehicleType || "—"}
+                  {selectedSlot?.vehicle_type || selectedSlot?.open_session?.vehicle_type || selectedSlot?.active_reservation?.vehicle_type || selectedSlot?.vehicleType || "—"}
                 </span>
               </div>
             </div>
@@ -423,12 +431,17 @@ export default function SlotDetailPanel({
                 <p className="text-3xs text-slate-500">
                   Khách hàng chỉ được tự hủy trước giờ nhận chỗ tối thiểu{" "}
                   <strong>{reservationPolicy.cancel_cutoff_minutes} phút</strong>{" "}
-                  (hoàn 100% tiền cọc về ví).
+                  (hoàn {reservationPolicy.refund_percent}% tiền cọc về ví). Đặt chỗ đã hết hạn (EXPIRED) không thể hủy và không được hoàn cọc.
                 </p>
               )}
               {cancelReservationError && (
                 <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-3xs">
                   {cancelReservationError}
+                </div>
+              )}
+              {cancelReservationSuccess && (
+                <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-3xs">
+                  {cancelReservationSuccess}
                 </div>
               )}
               <Button
@@ -453,7 +466,11 @@ export default function SlotDetailPanel({
           onClose={() => setShowCancelReservationConfirm(false)}
           onConfirm={handleConfirmCancelReservation}
           title="Xác nhận hủy đặt chỗ"
-          message="Bạn có chắc chắn muốn hủy đặt chỗ ô này? Nếu đủ điều kiện, tiền cọc sẽ được hoàn 100% về ví."
+          message={
+            reservationPolicy
+              ? `Bạn có chắc chắn muốn hủy đặt chỗ ô này? Nếu hủy trước ${reservationPolicy.cancel_cutoff_minutes} phút, tiền cọc ${Number(reservationPolicy.deposit_amount || 0).toLocaleString("vi-VN")}đ sẽ được hoàn ${reservationPolicy.refund_percent}% về ví.`
+              : "Bạn có chắc chắn muốn hủy đặt chỗ ô này?"
+          }
           confirmText="Xác nhận hủy"
           cancelText="Đóng"
           variant="danger"

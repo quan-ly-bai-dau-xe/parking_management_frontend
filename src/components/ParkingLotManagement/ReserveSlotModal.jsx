@@ -475,7 +475,7 @@ export default function ReserveSlotModal({
                     {Number(policy.deposit_amount || 0).toLocaleString("vi-VN")}đ
                   </strong>{" "}
                   từ ví. Bạn có thể tự hủy và được{" "}
-                  <strong>hoàn 100% tiền cọc</strong> trước giờ nhận chỗ tối thiểu{" "}
+                  <strong>hoàn {policy.refund_percent}% tiền cọc</strong> trước giờ nhận chỗ tối thiểu{" "}
                   <strong>{policy.cancel_cutoff_minutes} phút</strong>.
                 </span>
               </div>

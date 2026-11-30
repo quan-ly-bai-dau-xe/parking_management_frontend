@@ -5,8 +5,10 @@ import { customerService } from "../../services/customerService";
 import { parkingLotService } from "../../services/parkingLotService";
 import { ticketService, FALLBACK_TICKET_TYPES } from "../../services/ticketService";
 import { getTodayIsoDate, addDaysToIsoDate } from "../../utils/ticket/renewTicketUtils";
+import { useToast } from "../../context/ToastContext";
 
 export default function CreateTicketModal({ isOpen, onClose, onSave }) {
+  const toast = useToast();
   const initialStartDate = getTodayIsoDate();
   const defaultType = FALLBACK_TICKET_TYPES.find((t) => t.code === "MONTHLY") || FALLBACK_TICKET_TYPES[1] || FALLBACK_TICKET_TYPES[0];
   const initialEndDate = addDaysToIsoDate(initialStartDate, defaultType.duration_days);
@@ -25,6 +27,8 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
   const [customers, setCustomers] = useState([]);
   const [parkingFloors, setParkingFloors] = useState([]);
   const [ticketTypes, setTicketTypes] = useState(FALLBACK_TICKET_TYPES);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -55,6 +59,22 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
         if (!isMounted) return;
         const types = Array.isArray(res) && res.length > 0 ? res : FALLBACK_TICKET_TYPES;
         setTicketTypes(types);
+        setFormData((prev) => {
+          const matched =
+            types.find((t) => t.name === prev.ticketType || t.code === prev.ticketType) ||
+            types[0];
+          if (!matched) return prev;
+          const durationDays = Number(matched.duration_days);
+          const baseStart = prev.startDate || getTodayIsoDate();
+          return {
+            ...prev,
+            ticketType: matched.name,
+            price: matched.default_price != null ? String(matched.default_price) : prev.price,
+            endDate: Number.isFinite(durationDays)
+              ? addDaysToIsoDate(baseStart, durationDays)
+              : prev.endDate,
+          };
+        });
       })
       .catch((err) => {
         console.warn("[CreateTicketModal] Không thể tải danh mục loại vé, dùng fallback:", err);
@@ -127,6 +147,7 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
           const value = `${floor.floorName || floor.name} - ${slotIdentifier}`;
           options.push({
             value,
+            slotId: slot.id ?? null,
             label: `${floor.floorName || floor.name} - Ô ${slotIdentifier}`,
             badge: typeName,
             subLabel: `${zone.zoneName || zone.name} · Trạng thái: ${statusText}`,
@@ -182,12 +203,14 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
     const selectedType = ticketTypes.find(
       (t) => t.name === selectedTypeName || t.code === selectedTypeName,
     );
-    const durationDays = Number(selectedType?.duration_days) || 30;
-    const defaultPrice = selectedType?.default_price != null ? String(selectedType.default_price) : "500000";
+    const durationDays = Number(selectedType?.duration_days);
+    const defaultPrice = selectedType?.default_price != null ? String(selectedType.default_price) : "";
 
     setFormData((prev) => {
       const baseStart = prev.startDate || getTodayIsoDate();
-      const nextEndDate = addDaysToIsoDate(baseStart, durationDays);
+      const nextEndDate = Number.isFinite(durationDays)
+        ? addDaysToIsoDate(baseStart, durationDays)
+        : prev.endDate;
       return {
         ...prev,
         ticketType: selectedTypeName,
@@ -202,8 +225,11 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
     const selectedType = ticketTypes.find(
       (t) => t.name === formData.ticketType || t.code === formData.ticketType,
     );
-    const durationDays = Number(selectedType?.duration_days) || 30;
-    const nextEndDate = nextStart ? addDaysToIsoDate(nextStart, durationDays) : formData.endDate;
+    const durationDays = Number(selectedType?.duration_days);
+    const nextEndDate =
+      nextStart && Number.isFinite(durationDays)
+        ? addDaysToIsoDate(nextStart, durationDays)
+        : formData.endDate;
 
     setFormData((prev) => ({
       ...prev,
@@ -217,10 +243,47 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (onSave) onSave(formData);
-    onClose();
+    setSubmitError("");
+
+    const selectedType = ticketTypes.find(
+      (t) => t.name === formData.ticketType || t.code === formData.ticketType,
+    );
+    if (!selectedType?.id) {
+      setSubmitError("Vui lòng chọn loại vé hợp lệ.");
+      return;
+    }
+
+    const selectedSlot = parkingSlotOptions.find(
+      (opt) => opt.value === formData.parkingSlot,
+    );
+
+    const payload = {
+      ticket_type_id: Number(selectedType.id),
+      customer_code: formData.customer || undefined,
+      license_plate: formData.vehicle || undefined,
+      slot_id: selectedSlot?.slotId ? Number(selectedSlot.slotId) : null,
+      effective_from: formData.startDate ? `${formData.startDate}T00:00:00` : undefined,
+      effective_to: formData.endDate ? `${formData.endDate}T23:59:59` : undefined,
+      price: formData.price !== "" ? Number(formData.price) : undefined,
+      notes: formData.note || "",
+    };
+
+    setIsSubmitting(true);
+    try {
+      if (onSave) {
+        await onSave(payload);
+      }
+      toast.success("Thêm vé mới thành công!");
+      onClose();
+    } catch (err) {
+      const msg = err?.data?.message || err?.message || "Thêm vé mới thất bại. Vui lòng thử lại.";
+      setSubmitError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const ticketTypeOptions = useMemo(() => {
@@ -238,6 +301,11 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
       size="xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {submitError && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {submitError}
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <SearchableCombobox
             label="Khách hàng"
@@ -320,10 +388,10 @@ export default function CreateTicketModal({ isOpen, onClose, onSave }) {
         </div>
 
         <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Hủy
           </Button>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" loading={isSubmitting}>
             Lưu vé
           </Button>
         </div>

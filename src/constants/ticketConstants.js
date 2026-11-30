@@ -5,6 +5,22 @@ export const TICKET_TYPES = [
   { value: "YEARLY", label: "Vé năm" },
 ];
 
+export const TICKET_TYPE_LABELS = {
+  ...Object.fromEntries(TICKET_TYPES.map((t) => [t.value, t.label])),
+  WEEKLY: "Vé tuần",
+  CASUAL: "Vé lượt",
+  SINGLE: "Vé lượt",
+};
+
+export const CASUAL_TICKET_TYPES = new Set([
+  "VÉ LƯỢT",
+  "CASUAL",
+  "SINGLE",
+  "NONE",
+  "—",
+  "",
+]);
+
 export const TICKET_STATUSES = [
   { value: "active", label: "Đang hoạt động" },
   { value: "expiring", label: "Sắp hết hạn" },

@@ -147,7 +147,7 @@ export function useLaneActions({
     }
   };
 
-  const handleConfirmEntry = async () => {
+  const handleConfirmEntry = async (slotOverrideReason = null) => {
     if (actionPendingRef.current) return;
     if (hasOpenSession) {
       setErrorMessage("⛔ Xe đang có phiên gửi cũ chưa đóng. Vui lòng đối soát và đóng phiên cũ trước.");
@@ -190,6 +190,10 @@ export function useLaneActions({
         slotId: targetSlotId,
         entryGateId: DEFAULT_ENTRY_GATE_ID,
         imageUrl: entryImageUrl,
+        notes:
+          typeof slotOverrideReason === "string" && slotOverrideReason.trim()
+            ? `[Đổi ô ngoại lệ] ${slotOverrideReason.trim()}`
+            : null,
       });
 
       if (checkInResult) {
