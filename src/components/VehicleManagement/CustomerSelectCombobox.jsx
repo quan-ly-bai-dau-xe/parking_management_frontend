@@ -145,7 +145,7 @@ export default function CustomerSelectCombobox({
                 })
               ) : (
                 <div className="p-3 text-center text-xs text-slate-400">
-                  Không tìm thấy khách hàng nào với "{searchTerm}"
+                  Không tìm thấy khách hàng nào với &quot;{searchTerm}&quot;
                 </div>
               )}
             </div>

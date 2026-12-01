@@ -9,6 +9,7 @@ import {
   extractApiErrorInfo,
 } from "../services/walletService";
 import { getMyNotifications } from "../services/notificationService";
+import { isTicketActive } from "../utils/ticket/ticketStatus";
 
 function getRemainingDays(effectiveTo) {
   if (!effectiveTo) return null;
@@ -87,17 +88,15 @@ export default function CustomerOverviewPage() {
   const activeTickets = useMemo(
     () =>
       tickets.filter((t) => {
-        const st = String(t?.status || "").toUpperCase();
-        return st === "ACTIVE" || st === "RENEWING";
+        return isTicketActive(t);
       }),
     [tickets],
   );
 
   const expiringSoonTicket = (() => {
     for (const t of activeTickets) {
-      const st = String(t?.status || "").toUpperCase();
       const days = getRemainingDays(t?.effective_to);
-      if (st === "RENEWING" || (days !== null && days <= 7)) {
+      if (isTicketActive(t) && (String(t?.status || "").toUpperCase() === "RENEWING" || (days !== null && days <= 7))) {
         return { ...t, remainingDays: days ?? 0 };
       }
     }
@@ -397,6 +396,7 @@ export default function CustomerOverviewPage() {
                     const remDays = matchedTicket ? getRemainingDays(matchedTicket.effective_to) : null;
                     const isExpiring =
                       Boolean(matchedTicket) &&
+                      isTicketActive(matchedTicket) &&
                       (String(matchedTicket.status || "").toUpperCase() === "RENEWING" ||
                         (remDays !== null && remDays <= 7));
                     const typeCode = String(
@@ -552,8 +552,9 @@ export default function CustomerOverviewPage() {
                       {activeTickets.map((t) => {
                         const remDays = getRemainingDays(t.effective_to);
                         const isExpiring =
-                          String(t.status || "").toUpperCase() === "RENEWING" ||
-                          (remDays !== null && remDays <= 7);
+                          isTicketActive(t) &&
+                          (String(t.status || "").toUpperCase() === "RENEWING" ||
+                          (remDays !== null && remDays <= 7));
 
                         return (
                           <tr key={t.id || t.code} className="hover:bg-slate-50/60 transition-colors">

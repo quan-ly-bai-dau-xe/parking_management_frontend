@@ -4,6 +4,10 @@ import { BaseModal } from "../components/common/modal";
 import { formatCurrencyVND } from "../constants/paymentConstants";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import { dashboardService } from "../services/dashboardService";
+import {
+  getAvailableFloorCodes,
+  resolveActiveFloor,
+} from "../utils/parking/floorSelection";
 
 const VIETNAM_TIMEZONE = "Asia/Ho_Chi_Minh";
 const REVENUE_MINI_BAR_HEIGHTS = [40, 55, 45, 70, 85, 65];
@@ -136,15 +140,9 @@ export default function Home() {
   const alerts = overview?.alerts || [];
   const floors = overview?.floors || [];
 
-  const availableFloorCodes =
-    structure.length > 0
-      ? structure.map((f) => f.code)
-      : floors.map((f) => f.floor_code);
+  const availableFloorCodes = getAvailableFloorCodes(structure, floors);
 
-  const activeFloor =
-    selectedFloorCode && availableFloorCodes.includes(selectedFloorCode)
-      ? selectedFloorCode
-      : availableFloorCodes[0] || null;
+  const activeFloor = resolveActiveFloor(selectedFloorCode, availableFloorCodes);
 
   const activeStructureFloor =
     structure.find((f) => f.code === activeFloor) || null;

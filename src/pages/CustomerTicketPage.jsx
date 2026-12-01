@@ -11,8 +11,12 @@ import {
   extractApiErrorInfo,
 } from "../services/walletService";
 import useModalA11y from "../hooks/useModalA11y";
-
-const ACTIVE_TICKET_STATUSES = new Set(["ACTIVE", "RENEWING"]);
+import {
+  TICKET_STATUS,
+  isTicketActive,
+  isTicketExpired,
+  isTicketCancelled,
+} from "../utils/ticket/ticketStatus";
 
 function getRemainingDays(effectiveTo) {
   if (!effectiveTo) return null;
@@ -96,8 +100,7 @@ export default function CustomerTicketPage() {
   const activeTicketByVehicle = useMemo(() => {
     const map = new Map();
     for (const t of tickets) {
-      const st = String(t?.status || "").toUpperCase();
-      if (!ACTIVE_TICKET_STATUSES.has(st)) continue;
+      if (!isTicketActive(t)) continue;
       if (t.vehicle_code && !map.has(t.vehicle_code)) {
         map.set(t.vehicle_code, t);
       }
@@ -112,7 +115,7 @@ export default function CustomerTicketPage() {
     if (statusFilter === "ALL") return tickets;
     if (statusFilter === "ACTIVE") {
       return tickets.filter((t) =>
-        ACTIVE_TICKET_STATUSES.has(String(t.status || "").toUpperCase()),
+        isTicketActive(t),
       );
     }
     return tickets.filter((t) => String(t.status || "").toUpperCase() === statusFilter);
@@ -251,7 +254,7 @@ export default function CustomerTicketPage() {
                   const remDays = activeTicket ? getRemainingDays(activeTicket.effective_to) : null;
                   const isExpiring =
                     Boolean(activeTicket) &&
-                    (String(activeTicket.status || "").toUpperCase() === "RENEWING" ||
+                    (isTicketActive(activeTicket) ||
                       (remDays !== null && remDays <= 7));
                   const typeName =
                     v.vehicle_type?.name || v.vehicle_type_name || "Ô tô";
@@ -361,16 +364,16 @@ export default function CustomerTicketPage() {
                 <div className="inline-flex flex-wrap items-center max-w-full p-1 bg-slate-100/80 rounded-xl gap-1 self-start sm:self-auto">
                   {[
                     { key: "ALL", label: `Tất cả (${tickets.length})` },
-                    { key: "ACTIVE", label: "Đang hiệu lực" },
-                    { key: "CANCELLED", label: "Đã hủy" },
-                    { key: "EXPIRED", label: "Đã hết hạn" },
+                    { key: TICKET_STATUS.ACTIVE, label: "Đang hiệu lực" },
+                    { key: TICKET_STATUS.CANCELLED, label: "Đã hủy" },
+                    { key: TICKET_STATUS.EXPIRED, label: "Đã hết hạn" },
                   ].map((tab) => (
                     <button
                       key={tab.key}
                       type="button"
                       onClick={() => setStatusFilter(tab.key)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                        tab.key === "EXPIRED" ? "min-h-[44px] sm:min-h-0 " : ""
+                        tab.key === TICKET_STATUS.EXPIRED ? "min-h-[44px] sm:min-h-0 " : ""
                       }${
                         statusFilter === tab.key
                           ? "bg-blue-600 text-white shadow-2xs"
@@ -403,13 +406,12 @@ export default function CustomerTicketPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
                       {filteredTickets.map((t) => {
-                        const statusCode = String(t.status || "").toUpperCase();
-                        const isCancelled = statusCode === "CANCELLED";
-                        const isExpired = statusCode === "EXPIRED";
-                        const isActive = ACTIVE_TICKET_STATUSES.has(statusCode);
+                        const isCancelled = isTicketCancelled(t);
+                        const isExpired = isTicketExpired(t);
+                        const isActive = isTicketActive(t);
                         const remDays = getRemainingDays(t.effective_to);
                         const isExpiring =
-                          statusCode === "RENEWING" ||
+                          isTicketActive(t) ||
                           (isActive && remDays !== null && remDays <= 7);
 
                         return (

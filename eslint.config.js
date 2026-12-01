@@ -17,6 +17,7 @@ export default defineConfig([
     files: ['**/*.{js,jsx}'],
     extends: [
       js.configs.recommended,
+      reactPlugin.configs.flat.recommended,
       reactHooks.configs.flat.recommended,
       reactYouMightNotNeedAnEffect.configs.recommended,
       reactRefresh.configs.vite,
@@ -37,6 +38,10 @@ export default defineConfig([
       react: { version: '19.2' },
     },
     rules: {
+      // React 19 với JSX transform tự động không cần import React.
+      'react/react-in-jsx-scope': 'off',
+      // Project dùng JavaScript, chưa dùng PropTypes cho component props.
+      'react/prop-types': 'off',
       // P0: Empty catch & empty block guardrail
       'no-empty': ['error', { allowEmptyCatch: false }],
       'no-restricted-syntax': [

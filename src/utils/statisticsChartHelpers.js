@@ -244,7 +244,7 @@ export function formatCompactVnd(value) {
 }
 
 /**
- * Trả về cặp { startDate, endDate } (YYYY-MM-DD local) cho 3 preset lọc nhanh 4.7.1.
+ * Trả về cặp { startDate, endDate } (YYYY-MM-DD local) cho preset lọc nhanh 4.7.1.
  */
 export function getDatePresetRange(preset, now = new Date()) {
   const endDate = getLocalDateIso(now);
@@ -256,6 +256,17 @@ export function getDatePresetRange(preset, now = new Date()) {
   if (preset === "last7days") {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
     return { startDate: getLocalDateIso(start), endDate };
+  }
+
+  if (preset === "thisQuarter") {
+    const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
+    const quarterStart = new Date(now.getFullYear(), quarterStartMonth, 1);
+    return { startDate: getLocalDateIso(quarterStart), endDate };
+  }
+
+  if (preset === "thisYear") {
+    const yearStart = new Date(now.getFullYear(), 0, 1);
+    return { startDate: getLocalDateIso(yearStart), endDate };
   }
 
   // Mặc định: "thisMonth" (ngày 1 của tháng hiện tại -> hôm nay)

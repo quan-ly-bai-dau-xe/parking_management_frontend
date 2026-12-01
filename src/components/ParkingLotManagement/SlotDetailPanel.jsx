@@ -13,6 +13,11 @@ import {
 import Button from "../common/button/Button";
 import ConfirmModal from "../common/modal/ConfirmModal";
 import OverstayAlertBanner from "./OverstayAlertBanner";
+import ParkingTicketBadge from "./ParkingTicketBadge";
+import {
+  getPeriodicOverstayInfo,
+  isPeriodicParkingTicket,
+} from "../../utils/parking/overstayInfo";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import {
   cancelReservation,
@@ -66,6 +71,13 @@ export default function SlotDetailPanel({
   const reservedStatusLabel = "Đã đặt trước";
   const isMaintenanceWithActiveTicket =
     selectedSlot?.status === "MAINTENANCE" && hasActiveTicket;
+  const isPeriodic = isPeriodicParkingTicket(selectedSlot);
+  const periodicOverstay = isPeriodic
+    ? getPeriodicOverstayInfo(selectedSlot).isOverstay
+    : false;
+  const hasOverstayAlert = isPeriodic
+    ? periodicOverstay
+    : Boolean(selectedSlot?.isOverstay || selectedSlot?.is_overstay);
 
   const slotKindLabel = (() => {
     const kind = selectedSlot?.slot_kind || selectedSlot?.type;
@@ -89,6 +101,21 @@ export default function SlotDetailPanel({
         month: "2-digit",
       })
     : null;
+
+  const ticketEffectiveTo =
+    activeTicket?.effective_to || openSession?.ticket_effective_to || null;
+  const ticketEffectiveToFormatted = ticketEffectiveTo
+    ? new Date(ticketEffectiveTo).toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      })
+    : null;
+  const showTicketBadge =
+    Boolean(activeTicket || openSession) ||
+    selectedSlot?.status === "OCCUPIED" ||
+    selectedSlot?.status === "CHARGING" ||
+    selectedSlot?.status === "RESERVED";
 
   const showCustomerSection =
     selectedSlot?.status !== "AVAILABLE" ||
@@ -132,13 +159,22 @@ export default function SlotDetailPanel({
       if (!targetReservationId && selectedSlot?.id) {
         const res = await getReservations({ slot_id: selectedSlot.id, status: "ACTIVE" });
         const list = res?.results || res?.data || (Array.isArray(res) ? res : []);
-        if (list.length > 0) {
-          targetReservationId = list[0].id;
+        const matched = list.find(
+          (r) =>
+            (selectedSlot.id != null &&
+              (String(r.slot) === String(selectedSlot.id) ||
+                String(r.slot_id) === String(selectedSlot.id))) ||
+            (selectedSlot.slotCode && r.slot_code === selectedSlot.slotCode)
+        );
+        if (matched) {
+          targetReservationId = matched.id;
         }
       }
       if (!targetReservationId) {
         setCancelReservationError(
-          "Ô đỗ này không có lịch đặt chỗ hiệu lực (có thể được gán thủ công). Vui lòng chuyển trạng thái về Trống."
+          hasActiveTicket
+            ? "Ô đỗ đang được giữ chỗ theo Vé tháng/Vé định kỳ còn hiệu lực. Vui lòng hủy vé tại phân hệ Quản lý vé để giải phóng ô đỗ."
+            : "Ô đỗ này không có lịch đặt chỗ hiệu lực (có thể được gán thủ công). Vui lòng chuyển trạng thái về Trống."
         );
         setShowCancelReservationConfirm(false);
         return;
@@ -278,18 +314,18 @@ export default function SlotDetailPanel({
           </div>
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${
-              selectedSlot?.isOverstay
+              hasOverstayAlert
                 ? "bg-amber-100 text-amber-900 border border-amber-300"
                 : badgeStyle.wrapper
             }`}
           >
-            {selectedSlot?.isOverstay ? (
+            {hasOverstayAlert ? (
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
             ) : (
               badgeStyle.icon
             )}
             {selectedSlot?.statusText || "Đang đỗ"}
-            {selectedSlot?.isOverstay ? " (Quá giờ)" : ""}
+            {hasOverstayAlert ? " (Quá giờ)" : ""}
           </span>
         </div>
 
@@ -302,7 +338,7 @@ export default function SlotDetailPanel({
           )}
 
         {/* Banner cảnh báo nếu xe đỗ quá giờ */}
-        {selectedSlot?.isOverstay && (
+        {hasOverstayAlert && (
           <OverstayAlertBanner
             slot={selectedSlot}
             onAcknowledge={onAcknowledgeOverstay}
@@ -371,11 +407,22 @@ export default function SlotDetailPanel({
           {(entryTimeFormatted ||
             selectedSlot?.duration ||
             (selectedSlot?.status === "RESERVED" && selectedSlot?.reservedTime) ||
-            activeTicketCode) && (
+            activeTicketCode ||
+            showTicketBadge) && (
             <div className="pt-2 space-y-2">
               <span className="block text-2xs font-semibold uppercase tracking-wider text-slate-400">
                 Thông tin phiên & Vé
               </span>
+              {showTicketBadge && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Loại vé</span>
+                  <ParkingTicketBadge
+                    activeTicket={activeTicket}
+                    openSession={openSession}
+                    selectedSlot={selectedSlot}
+                  />
+                </div>
+              )}
               {entryTimeFormatted && (
                 <div className="flex items-center justify-between py-1 border-b border-slate-50">
                   <span className="text-slate-400">Giờ xe vào</span>
@@ -415,6 +462,12 @@ export default function SlotDetailPanel({
                   </span>
                 </div>
               )}
+              {ticketEffectiveToFormatted && (
+                <div className="flex items-center justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-400">Hạn vé</span>
+                  <span className="font-mono text-slate-800">{ticketEffectiveToFormatted}</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -425,7 +478,7 @@ export default function SlotDetailPanel({
             </span>
           </div>
 
-          {selectedSlot?.status === "RESERVED" && Boolean(activeReservationId) && (
+          {selectedSlot?.status === "RESERVED" && (
             <div className="pt-2 border-t border-slate-100 space-y-2">
               {reservationPolicy && (
                 <p className="text-3xs text-slate-500">
@@ -592,7 +645,7 @@ export default function SlotDetailPanel({
                     <Clock className="w-4 h-4 text-slate-500 shrink-0" />
                     <span>Gán thủ công: Đã đặt trước</span>
                   </span>
-                  {selectedSlot?.status === "RESERVED" && Boolean(activeReservationId) && (
+                  {selectedSlot?.status === "RESERVED" && (
                     <span className="text-3xs text-slate-500 font-normal">Hiện tại</span>
                   )}
                 </button>

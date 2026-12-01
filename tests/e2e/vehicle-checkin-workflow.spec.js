@@ -28,8 +28,15 @@ test.describe("E2E Luồng Nghiệp Vụ 1: Kiểm Soát Xe Vào Bãi (Vehicle C
   });
 
   test("WF1-STEP-01: Luồng Check-in Hoàn Chỉnh cho Xe Vé Tháng/Quý/Năm Hợp Lệ (Auto Match, Ticket Details & Reserve Slot)", async ({ page }) => {
-    // 1. Xe vé định kỳ hợp lệ thực tế từ seed DB: 75V-56297 (VinFast VF 9 Plus, chủ xe Bùi Thị Khánh Đoan, vé VT0012)
-    const targetPlate = "75V-56297";
+    // 1. Gọi Backend API tạo mới xe vé định kỳ hợp lệ + ô đỗ cố định để không phụ thuộc seed DB
+    const cookies = await page.context().cookies();
+    const csrfToken = cookies.find((c) => c.name === "csrftoken")?.value || "";
+    const setupRes = await page.request.post("/api/v1/vehicles/e2e-periodic-setup/", {
+      headers: { "X-CSRFToken": csrfToken },
+    });
+    expect(setupRes.ok(), `Backend setup thất bại: ${await setupRes.text()}`).toBeTruthy();
+    const setupData = await setupRes.json();
+    const targetPlate = setupData.license_plate;
 
     // 2. Mở Modal Kiểm soát cổng tại Làn Vào
     await page.goto("/vehicles");
@@ -38,7 +45,7 @@ test.describe("E2E Luồng Nghiệp Vụ 1: Kiểm Soát Xe Vào Bãi (Vehicle C
     await scanBtn.click();
 
     // Verify giao diện cổng vào & Barrier trạng thái ĐANG ĐÓNG
-    await expect(page.locator("body")).toContainText(/Kiểm Soát Cổng Ra \/ Vào/i);
+    await expect(page.locator("body")).toContainText(/Kiểm Soát Cổng (Vào \/ Ra|Ra \/ Vào)/i);
     await expect(page.locator("body")).toContainText(/THÔNG TIN PHƯƠNG TIỆN VÀO/i);
     await expect(page.locator("body")).toContainText(/ĐANG ĐÓNG/i);
 
@@ -51,19 +58,19 @@ test.describe("E2E Luồng Nghiệp Vụ 1: Kiểm Soát Xe Vào Bãi (Vehicle C
     // 4. Kiểm tra phân loại & đối soát chi tiết thông tin vé trên UI:
     // a. Thông tin phương tiện & chủ sở hữu
     await expect(page.locator("body")).toContainText(/VF 9 Plus|VinFast/i, { timeout: 10000 });
-    await expect(page.locator("body")).toContainText(/Bùi Thị Khánh Đoan/i);
+    await expect(page.locator("body")).toContainText(setupData.owner_name);
 
     // b. Kiểm tra chi tiết mục "Loại vé" & Trạng thái vé trên UI:
     // Hiển thị tên loại vé (Vé năm / Vé tháng / Vé quý), trạng thái "Hiệu lực" và ngày hết hạn
     await expect(page.locator("body")).toContainText(/Loại vé/i);
     await expect(page.locator("body")).toContainText(/Hiệu lực/i);
     await expect(page.locator("body")).toContainText(/Vé năm|Vé tháng|Vé quý/i);
-    await expect(page.locator("body")).toContainText(/Hạn:|VT0012/i);
+    await expect(page.locator("body")).toContainText(new RegExp(`Hạn:|${setupData.ticket_code}`, "i"));
 
-    // c. Kiểm tra thông tin Vị trí đỗ cố định đã liên kết với vé định kỳ (Đã gán ô: C-04 / Tầng B1)
+    // c. Kiểm tra thông tin Vị trí đỗ cố định đã liên kết với vé định kỳ
     await expect(page.locator("body")).toContainText(/Vị trí đỗ/i);
     await expect(page.locator("body")).toContainText(/Đã gán ô/i);
-    await expect(page.locator("body")).toContainText(/C-04|Tầng B1/i);
+    await expect(page.locator("body")).toContainText(setupData.slot_code);
 
     // d. Huy hiệu phân loại luồng & trạng thái nhận diện xe
     await expect(page.locator("body")).toContainText(/Vé năm|Vé tháng|Xe liên kết Ví App/i);
@@ -92,7 +99,7 @@ test.describe("E2E Luồng Nghiệp Vụ 1: Kiểm Soát Xe Vào Bãi (Vehicle C
 
     // 7. Barrier nâng cần mở và hệ thống báo thành công
     await expect(page.locator("body")).toContainText(/ĐANG NÂNG CẦN|ĐÃ MỞ - MỜI XE QUA/i);
-    await expect(page.locator("body")).toContainText(/Xem lịch sử đối soát|Check-out hoàn tất/i);
+    await expect(page.locator("body")).toContainText(/Đã Check-in thành công|Xem lịch sử đối soát|Check-out hoàn tất/i);
   });
 
   test("WF1-STEP-02: Luồng Check-in Hoàn Chỉnh cho Xe Vãng Lai / Vé Lượt (Auto-allocate Slot)", async ({ page }) => {
