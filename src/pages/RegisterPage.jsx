@@ -114,6 +114,9 @@ export default function RegisterPage() {
     setIsSendingOtp(true);
     try {
       const res = await authService.requestRegisterSmsOtp({ phone: cleanPhone });
+      if (res?.dev_otp) {
+        console.info("[DEV OTP]", res.dev_otp);
+      }
       setSessionInfo(res?.session_info || "");
       setOtpRequested(true);
       setOtpCooldownSec(60);

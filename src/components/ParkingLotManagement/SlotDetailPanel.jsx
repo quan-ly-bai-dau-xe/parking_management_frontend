@@ -480,13 +480,6 @@ export default function SlotDetailPanel({
 
           {selectedSlot?.status === "RESERVED" && (
             <div className="pt-2 border-t border-slate-100 space-y-2">
-              {reservationPolicy && (
-                <p className="text-3xs text-slate-500">
-                  Khách hàng chỉ được tự hủy trước giờ nhận chỗ tối thiểu{" "}
-                  <strong>{reservationPolicy.cancel_cutoff_minutes} phút</strong>{" "}
-                  (hoàn {reservationPolicy.refund_percent}% tiền cọc về ví). Đặt chỗ đã hết hạn (EXPIRED) không thể hủy và không được hoàn cọc.
-                </p>
-              )}
               {cancelReservationError && (
                 <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-3xs">
                   {cancelReservationError}
@@ -520,7 +513,7 @@ export default function SlotDetailPanel({
           onConfirm={handleConfirmCancelReservation}
           title="Xác nhận hủy đặt chỗ"
           message={
-            reservationPolicy
+            reservationPolicy && Number(reservationPolicy.deposit_amount || 0) > 0
               ? `Bạn có chắc chắn muốn hủy đặt chỗ ô này? Nếu hủy trước ${reservationPolicy.cancel_cutoff_minutes} phút, tiền cọc ${Number(reservationPolicy.deposit_amount || 0).toLocaleString("vi-VN")}đ sẽ được hoàn ${reservationPolicy.refund_percent}% về ví.`
               : "Bạn có chắc chắn muốn hủy đặt chỗ ô này?"
           }
