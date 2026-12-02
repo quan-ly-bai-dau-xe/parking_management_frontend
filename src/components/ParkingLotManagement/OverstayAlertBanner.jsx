@@ -1,5 +1,10 @@
 import { AlertTriangle, ShieldAlert, CheckCircle2 } from "lucide-react";
 import Button from "../common/button/Button";
+import {
+  getHourlyOverstayInfo,
+  getPeriodicOverstayInfo,
+  isPeriodicParkingTicket,
+} from "../../utils/parking/overstayInfo";
 
 /**
  * Banner cảnh báo ô đỗ xe vi phạm quá giờ (Overstay Parking Alert)
@@ -14,11 +19,13 @@ export default function OverstayAlertBanner({
   onAcknowledge,
   onReportViolation,
 }) {
-  if (!slot?.isOverstay) return null;
+  const overstayInfo = isPeriodicParkingTicket(slot)
+    ? getPeriodicOverstayInfo(slot)
+    : getHourlyOverstayInfo(slot);
 
-  const plate = slot.plate || slot.licensePlate || "Chưa rõ biển số";
-  const duration = slot.duration || ">48h";
-  const isCritical = slot.overstaySeverity === "CRITICAL" || String(duration).includes("48h");
+  if (!overstayInfo.isOverstay) return null;
+
+  const { plate, duration, effectiveTo, isCritical, severityLabel } = overstayInfo;
 
   return (
     <div
@@ -45,13 +52,17 @@ export default function OverstayAlertBanner({
               : "bg-amber-200 text-amber-800"
           }`}
         >
-          {isCritical ? "Quá hạn 48h" : "Quá hạn 24h"}
+          {severityLabel}
         </span>
       </div>
 
       <p className="text-2xs leading-relaxed text-slate-700">
         Phương tiện biển số <strong className="font-mono text-slate-900">{plate}</strong>{" "}
-        đã đỗ liên tục <strong className="text-rose-700 font-semibold">{duration}</strong>,{" "}
+        {effectiveTo ? (
+          <>đang sử dụng sau thời điểm hết hạn vé định kỳ <strong className="text-rose-700 font-semibold">{effectiveTo}</strong>,</>
+        ) : (
+          <>đã đỗ liên tục <strong className="text-rose-700 font-semibold">{duration}</strong>,</>
+        )}{" "}
         vượt giới hạn quy định. Cần kiểm tra thực địa hoặc liên hệ chủ phương tiện.
       </p>
 

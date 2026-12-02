@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PageHeader, Button, Pagination } from "../components/common";
+import { PageHeader, Button, Pagination, ConfirmModal } from "../components/common";
 import {
   TicketFilters,
   TicketTable,
@@ -12,6 +12,7 @@ import {
 import useTicketData from "../hooks/useTicketData";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import { useToast } from "../context/ToastContext";
+import { cancelTicket } from "../services/ticketService";
 
 export default function TicketManagement() {
   const {
@@ -20,7 +21,7 @@ export default function TicketManagement() {
     totalCount,
     filters,
     error,
-    refreshTickets,
+    refetchTickets,
     currentPage,
     totalPages,
     itemsPerPage,
@@ -38,6 +39,8 @@ export default function TicketManagement() {
 
   const { isManager } = useCurrentUser();
   const toast = useToast();
+  const [ticketToCancel, setTicketToCancel] = useState(null);
+  const [isCancellingTicket, setIsCancellingTicket] = useState(false);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -168,8 +171,8 @@ export default function TicketManagement() {
             <span className="font-semibold">Lỗi tải dữ liệu vé:</span>
             <span>{error}</span>
           </div>
-          {refreshTickets && (
-            <Button variant="ghost" size="xs" onClick={refreshTickets}>
+          {refetchTickets && (
+            <Button variant="ghost" size="xs" onClick={refetchTickets}>
               Thử lại
             </Button>
           )}
@@ -214,6 +217,7 @@ export default function TicketManagement() {
             onOpenDetail={handleOpenDetail}
             onOpenEdit={handleOpenEdit}
             onOpenRenew={handleOpenRenew}
+            onCancelTicket={(ticket) => setTicketToCancel(ticket)}
             onOpenDelete={handleOpenDelete}
             isManager={isManager}
           />
@@ -269,6 +273,33 @@ export default function TicketManagement() {
         onClose={() => {
           setIsDetailOpen(false);
           setSelectedTicket(null);
+        }}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(ticketToCancel)}
+        title="Xác nhận hủy vé"
+        message={`Bạn có chắc muốn hủy vé ${ticketToCancel?.code || ticketToCancel?.id || ""}? Ô đỗ liên kết (nếu có) sẽ được giải phóng.`}
+        confirmText={isCancellingTicket ? "Đang hủy..." : "Xác nhận hủy vé"}
+        cancelText="Đóng"
+        variant="danger"
+        onClose={() => {
+          if (!isCancellingTicket) setTicketToCancel(null);
+        }}
+        onConfirm={async () => {
+          const code = ticketToCancel?.code || ticketToCancel?.id;
+          if (!code) return;
+          setIsCancellingTicket(true);
+          try {
+            await cancelTicket(code);
+            toast?.success?.(`Đã hủy vé ${code} thành công.`);
+            setTicketToCancel(null);
+            await refetchTickets();
+          } catch (err) {
+            toast?.error?.(err?.message || "Không thể hủy vé.");
+          } finally {
+            setIsCancellingTicket(false);
+          }
         }}
       />
 

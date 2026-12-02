@@ -77,7 +77,7 @@ export default function ReserveSlotModal({
   const [reservedName, setReservedName] = useState("");
   const [reservedPhone, setReservedPhone] = useState("");
   const [notes, setNotes] = useState("");
-  const [policy, setPolicy] = useState(null);
+  const [, setPolicy] = useState(null);
 
   useEffect(() => {
     if (!isOpen || !isCustomer) return;
@@ -465,21 +465,6 @@ export default function ReserveSlotModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-
-            {isCustomer && policy && (
-              <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-3xs flex items-start gap-2">
-                <Clock className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-                <span>
-                  Đặt trước yêu cầu đặt cọc{" "}
-                  <strong>
-                    {Number(policy.deposit_amount || 0).toLocaleString("vi-VN")}đ
-                  </strong>{" "}
-                  từ ví. Bạn có thể tự hủy và được{" "}
-                  <strong>hoàn {policy.refund_percent}% tiền cọc</strong> trước giờ nhận chỗ tối thiểu{" "}
-                  <strong>{policy.cancel_cutoff_minutes} phút</strong>.
-                </span>
-              </div>
-            )}
 
             {(vehicleTypeMismatchMessage || formError) && (
               <div

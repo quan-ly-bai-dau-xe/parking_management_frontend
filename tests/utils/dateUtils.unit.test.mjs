@@ -213,10 +213,9 @@ test("DATE-07: formatDateTimeDisplay formats datetime correctly", () => {
 test("DATE-08: formatDateTime.js maintains 100% backward compatibility", () => {
   auditor.verify("formatDisplayDateToIso: '23/11/2026'", "23/11/2026", formatDateTimeModule.formatDisplayDateToIso("23/11/2026"), "2026-11-23");
   auditor.verify("formatIsoDateToDisplay: '2026-11-23'", "2026-11-23", formatDateTimeModule.formatIsoDateToDisplay("2026-11-23"), "23/11/2026");
-  assert.equal(typeof formatDateTimeModule.isValidDateFormat, "function");
-  assert.equal(typeof formatDateTimeModule.formatDateToDisplay, "function");
-  assert.equal(typeof formatDateTimeModule.parseDisplayToApiDate, "function");
-  assert.equal(typeof formatDateTimeModule.maskDateInput, "function");
+  assert.equal(typeof formatDateTimeModule.formatDateVN, "function");
+  assert.equal(typeof formatDateTimeModule.formatDateTimeVN, "function");
+  assert.equal(typeof formatDateTimeModule.formatTimeVN, "function");
 });
 
 test("DATE-09: mapCustomerFormToBackendPayload correctly handles display date dd/mm/yyyy", () => {

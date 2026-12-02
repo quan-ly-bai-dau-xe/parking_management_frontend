@@ -18,6 +18,7 @@ export default function TicketTable({
   onOpenDetail,
   onOpenEdit,
   onOpenRenew,
+  onCancelTicket,
   onOpenDelete,
   isManager = false,
 }) {
@@ -128,6 +129,16 @@ export default function TicketTable({
                 className: "text-emerald-600 hover:text-emerald-800",
                 title: "Gia hạn vé",
               },
+              ...(String(row.status || "").toUpperCase() === "ACTIVE" && typeof onCancelTicket === "function"
+                ? [
+                    {
+                      label: "Hủy vé",
+                      onClick: () => onCancelTicket(row),
+                      className: "text-amber-600 hover:text-amber-800",
+                      title: "Hủy vé đang hoạt động",
+                    },
+                  ]
+                : []),
               {
                 label: "Xóa",
                 icon: "delete",
@@ -142,7 +153,7 @@ export default function TicketTable({
         },
       },
     ],
-    [currentPage, itemsPerPage, onOpenDetail, onOpenEdit, onOpenRenew, onOpenDelete, isManager],
+    [currentPage, itemsPerPage, onOpenDetail, onOpenEdit, onOpenRenew, onCancelTicket, onOpenDelete, isManager],
   );
 
   const emptyContent = isLoading ? (

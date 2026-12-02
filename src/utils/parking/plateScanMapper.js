@@ -1,5 +1,6 @@
 import { ParkingSessionSchema } from "../../schemas/parkingSessionSchema.js";
 import { formatDateVN, formatDateTimeVN } from "../formatDateTime.js";
+import { formatLicensePlateForDisplay } from "../plateFormatter.js";
 import { calculateParkingFee } from "./parkingFeeCalculator.js";
 
 /**
@@ -252,7 +253,10 @@ export function mapParkingSession(raw) {
   if (!raw) return null;
 
   const sessionCode = raw.session_code || raw.sessionCode || MAPPER_DEFAULTS.EMPTY_PLACEHOLDER;
-  const licensePlate = raw.license_plate || raw.licensePlate || MAPPER_DEFAULTS.EMPTY_PLACEHOLDER;
+  const rawPlate = raw.license_plate || raw.licensePlate || "";
+  const licensePlate = rawPlate
+    ? formatLicensePlateForDisplay(rawPlate, raw.vehicle_type_code || raw.vehicleTypeCode || raw.vehicle?.vehicle_type_code)
+    : MAPPER_DEFAULTS.EMPTY_PLACEHOLDER;
 
   const rawEntryImage =
     raw.entry_image_url ||
@@ -419,7 +423,9 @@ export function mapPlateScanToVehicle(scanResult) {
   const color = rawVehicle.color || MAPPER_DEFAULTS.EMPTY_PLACEHOLDER;
 
   return {
-    licensePlate: rawPlate || MAPPER_DEFAULTS.EMPTY_PLACEHOLDER,
+    licensePlate: rawPlate
+      ? formatLicensePlateForDisplay(rawPlate, rawVehicle.vehicle_type_code || rawVehicle.vehicleTypeCode)
+      : MAPPER_DEFAULTS.EMPTY_PLACEHOLDER,
     confidence,
     isRecognized,
     vehicleId,
@@ -494,7 +500,9 @@ export function mapVehicleLookupToVehicle(lookupResult) {
   );
 
   return {
-    licensePlate: rawPlate || MAPPER_DEFAULTS.EMPTY_PLACEHOLDER,
+    licensePlate: rawPlate
+      ? formatLicensePlateForDisplay(rawPlate, rawVehicle.vehicle_type_code || rawVehicle.vehicleTypeCode)
+      : MAPPER_DEFAULTS.EMPTY_PLACEHOLDER,
     confidence: 100,
     isRecognized: Boolean(rawPlate),
     vehicleId: rawVehicle.id || lookupResult.id,
@@ -612,7 +620,9 @@ export function createWalkInVehicle(rawPlate, options = {}) {
   return {
     id: customId || `WALK_IN_${Date.now()}`,
     vehicleId: null,
-    licensePlate: cleanPlate || MAPPER_DEFAULTS.EMPTY_PLACEHOLDER,
+    licensePlate: cleanPlate
+      ? formatLicensePlateForDisplay(cleanPlate)
+      : MAPPER_DEFAULTS.EMPTY_PLACEHOLDER,
     confidence: 100,
     isRecognized: Boolean(cleanPlate),
     customerId: null,

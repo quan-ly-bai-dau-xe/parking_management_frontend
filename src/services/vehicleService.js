@@ -95,4 +95,12 @@ export const vehicleService = {
     apiClient(`/api/v1/vehicles/${id}/`, {
       method: "DELETE",
     }),
+  uploadImage: (file) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return apiClient("/api/v1/vehicles/upload-image/", {
+      method: "POST",
+      body: formData,
+    });
+  },
 };

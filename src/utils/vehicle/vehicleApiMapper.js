@@ -1,4 +1,5 @@
 import { formatDateVN, formatDateTimeVN } from "../formatDateTime.js";
+import { formatLicensePlateForDisplay } from "../plateFormatter.js";
 import { DEFAULT_UNASSIGNED_SLOT_LABEL } from "../../constants/vehicleConstants.js";
 
 /**
@@ -156,11 +157,13 @@ export function mapVehicleSearchItem(item) {
   const resolvedVehicleType =
     vehicleTypeName || (vehicleTypeId === 2 ? "Ô tô điện" : "Ô tô");
 
+  const rawPlate = item.license_plate || item.plate || item.licensePlate || "";
+
   return {
     id: item.id || item.code,
     backendId: item.id,
     code: item.code || `XE${String(item.id).padStart(4, "0")}`,
-    licensePlate: item.license_plate || item.plate || item.licensePlate || "—",
+    licensePlate: rawPlate ? formatLicensePlateForDisplay(rawPlate, vehicleTypeCode) : "—",
     brand: item.brand || "—",
     model: item.model_name || item.model || "—",
     color: item.color || "—",

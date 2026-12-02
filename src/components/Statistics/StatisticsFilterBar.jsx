@@ -5,6 +5,8 @@ const PRESETS = [
   { key: "today", label: "Hôm nay" },
   { key: "last7days", label: "7 ngày qua" },
   { key: "thisMonth", label: "Tháng này" },
+  { key: "thisQuarter", label: "Quý này" },
+  { key: "thisYear", label: "Năm này" },
 ];
 
 export default function StatisticsFilterBar({

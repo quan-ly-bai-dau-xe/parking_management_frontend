@@ -10,6 +10,7 @@ import {
   extractApiErrorInfo,
 } from "../services/walletService";
 import useModalA11y from "../hooks/useModalA11y";
+import { isTicketActive } from "../utils/ticket/ticketStatus";
 
 function isVehicleParked(vehicle) {
   const rawStatus = String(vehicle?.status || "").toUpperCase();
@@ -284,13 +285,13 @@ export default function CustomerVehiclePage() {
                 v.current_slot ||
                 v.parking_slot_code ||
                 v.active_session?.slot_code ||
+                v.ticket?.slot_code ||
                 v.current_ticket?.slot_code ||
                 "";
-              const ticket = v.current_ticket || null;
-              const hasTicket =
-                Boolean(ticket) &&
-                String(ticket.status || "").toUpperCase() !== "CANCELLED" &&
-                String(ticket.status || "").toUpperCase() !== "EXPIRED";
+              // The self-service vehicle API exposes the active ticket as `ticket`.
+              // Keep `current_ticket` as a compatibility fallback for older payloads.
+              const ticket = v.ticket || v.current_ticket || null;
+              const hasTicket = isTicketActive(ticket);
 
               return (
                 <div

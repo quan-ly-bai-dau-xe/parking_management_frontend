@@ -74,6 +74,11 @@ export default UserCard;
 - Chạy `npm run lint` trước khi commit.
 - Khoảng trắng: 2 spaces cho indent.
 
+### Common UI helpers
+
+- Pure helper phục vụ nghiệp vụ chọn tầng/khu vực đỗ xe đặt tại `src/utils/parking/floorSelection.js`.
+- Helper dùng chung nên đặt trong `src/utils/` và được kiểm thử độc lập, thay vì đưa logic vào component UI.
+
 ## 7. Comment & Documentation
 
 - Comment bằng tiếng Việt hoặc tiếng Anh (nhất quán trong dự án).

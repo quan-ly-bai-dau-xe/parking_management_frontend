@@ -3,6 +3,7 @@ import { fullParkingLotData } from "../mocks/parkingLotData.js";
 import { getMockParkingSlots } from "../mocks/parkingSlotFallback.js";
 import { isMockEnabled } from "../config/appConfig.js";
 import { formatReservedTimeDisplay } from "../utils/formatDateTime.js";
+import { formatLicensePlateForDisplay } from "../utils/plateFormatter.js";
 
 /**
  * Trả về văn bản mô tả trạng thái ô đỗ bằng tiếng Việt
@@ -45,29 +46,43 @@ export function normalizeSlot(rawSlot = {}) {
     rawSlot.license_plate ||
     null;
 
-  const isOccupied = status === "OCCUPIED";
-  const durationStr = String(rawSlot.duration || "");
-  const isOverstay = Boolean(
-    rawSlot.isOverstay ||
-      (isOccupied &&
-        (durationStr.includes(">48h") ||
-          durationStr.includes(">24h") ||
-          durationStr.includes("48h") ||
-          durationStr.includes("36h") ||
-          durationStr.includes("2 ngày") ||
-          durationStr.includes("3 ngày")))
-  );
-  const overstaySeverity =
-    rawSlot.overstaySeverity ||
-    (durationStr.includes("48h") || durationStr.includes("2 ngày")
-      ? "CRITICAL"
-      : isOverstay
-        ? "WARNING"
-        : null);
-
   const activeRes = rawSlot.active_reservation ?? rawSlot.activeReservation ?? null;
   const openSession = rawSlot.open_session ?? rawSlot.openSession ?? null;
   const activeTicket = rawSlot.active_ticket ?? rawSlot.activeTicket ?? null;
+
+  const hasPeriodicTicket = Boolean(
+    activeTicket || openSession?.ticket_type_name || openSession?.ticket_type
+  );
+  const isPeriodicTicketExpired = Boolean(
+    hasPeriodicTicket &&
+      (String(activeTicket?.status || openSession?.ticket_status || "").toUpperCase() ===
+        "EXPIRED" ||
+        ((activeTicket?.effective_to || openSession?.ticket_effective_to) &&
+          new Date(activeTicket?.effective_to || openSession?.ticket_effective_to).getTime() <=
+            Date.now()))
+  );
+
+  const isOccupied = status === "OCCUPIED";
+  const durationStr = String(rawSlot.duration || "");
+  const isOverstay = hasPeriodicTicket
+    ? isPeriodicTicketExpired
+    : Boolean(
+        rawSlot.isOverstay ||
+          rawSlot.is_overstay ||
+          (isOccupied &&
+            (durationStr.includes(">48h") ||
+              durationStr.includes(">24h") ||
+              durationStr.includes("48h") ||
+              durationStr.includes("36h") ||
+              durationStr.includes("2 ngày") ||
+              durationStr.includes("3 ngày")))
+      );
+  const overstaySeverity = isOverstay
+    ? rawSlot.overstaySeverity ||
+      (durationStr.includes("48h") || durationStr.includes("2 ngày")
+        ? "CRITICAL"
+        : "WARNING")
+    : null;
   const reservedByName =
     rawSlot.reservedBy ||
     rawSlot.reserved_by ||
@@ -99,8 +114,12 @@ export function normalizeSlot(rawSlot = {}) {
     statusText: rawSlot.statusText || getStatusText(status),
     type: slotKind,
     slot_kind: slotKind,
-    plate: plate || activeRes?.license_plate || activeRes?.plate_number || null,
-    licensePlate: plate || activeRes?.license_plate || activeRes?.plate_number || null,
+    plate: formatLicensePlateForDisplay(
+      plate || activeRes?.license_plate || activeRes?.plate_number || null
+    ) || null,
+    licensePlate: formatLicensePlateForDisplay(
+      plate || activeRes?.license_plate || activeRes?.plate_number || null
+    ) || null,
     duration: rawSlot.duration || null,
     isOverstay,
     overstaySeverity,

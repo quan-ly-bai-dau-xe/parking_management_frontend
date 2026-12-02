@@ -41,6 +41,12 @@ import {
   getSlotTypeLabel,
 } from "../constants/parkingLotConstants";
 import { formatReservedTimeDisplay } from "../utils/formatDateTime";
+import {
+  getHourlyOverstayInfo,
+  getPeriodicOverstayInfo,
+  isPeriodicParkingTicket,
+  isSlotOverstay,
+} from "../utils/parking/overstayInfo";
 
 function getSlotTypeDisplayLabel(slotType, standardLabel = "Ô tô") {
   if (!slotType || slotType === SLOT_TYPES.STANDARD) return standardLabel;
@@ -296,6 +302,7 @@ export default function ParkingLotManagement() {
   const [deleteStructureTarget, setDeleteStructureTarget] = useState(null);
 
   // 5. Kết nối hook Backend API thực tế (STRICT API MODE: Không fallback về mock)
+  const isSearching = Boolean(searchQuery.trim());
   const {
     slots,
     isLoading,
@@ -306,8 +313,8 @@ export default function ParkingLotManagement() {
     updateSlot,
     deleteSlot,
   } = useParkingLot({
-    floor: selectedFloor,
-    zone: selectedZone,
+    floor: isSearching ? "" : selectedFloor,
+    zone: isSearching ? "" : selectedZone,
     status: statusFilter,
     slotKind: vehicleTypeFilter,
     search: searchQuery,
@@ -479,7 +486,7 @@ export default function ParkingLotManagement() {
     const reservedOrMaint = localSlots.filter(
       (s) => s.status === "RESERVED" || s.status === "MAINTENANCE"
     ).length;
-    const overstayCount = localSlots.filter((s) => s.isOverstay).length;
+    const overstayCount = localSlots.filter(isSlotOverstay).length;
     return { total, available, occupied, reservedOrMaint, overstayCount };
   }, [localSlots]);
 
@@ -488,16 +495,35 @@ export default function ParkingLotManagement() {
     (slot) => {
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
-        const matchLabel = String(slot.label || slot.code || slot.id || "")
-          .toLowerCase()
-          .includes(q);
-        const matchPlate = String(slot.plate || slot.licensePlate || "")
-          .toLowerCase()
-          .includes(q);
-        if (!matchLabel && !matchPlate) return false;
+        const qNorm = q.replace(/[.\-\s]/g, "");
+        const searchableFields = [
+          slot.label,
+          slot.code,
+          slot.id,
+          slot.plate,
+          slot.licensePlate,
+          slot.reservedBy,
+          slot.reservedPhone,
+          slot.note,
+          slot.notes,
+          slot.active_ticket?.license_plate,
+          slot.active_ticket?.plate_number,
+          slot.active_ticket?.vehicle_plate,
+          slot.active_ticket?.customer_name,
+          slot.active_ticket?.code,
+          slot.active_reservation?.license_plate,
+          slot.active_reservation?.plate_number,
+          slot.active_reservation?.reserved_name,
+          slot.active_reservation?.reserved_phone,
+        ];
+        const isMatch = searchableFields.some((val) => {
+          const s = String(val || "").toLowerCase();
+          return s.includes(q) || (qNorm && s.replace(/[.\-\s]/g, "").includes(qNorm));
+        });
+        if (!isMatch) return false;
       }
       if (statusFilter === "OVERSTAY") {
-        if (!slot.isOverstay) return false;
+        if (!isSlotOverstay(slot)) return false;
       } else if (statusFilter && slot.status !== statusFilter) {
         return false;
       }
@@ -512,6 +538,24 @@ export default function ParkingLotManagement() {
   const filteredSlots = useMemo(() => {
     return localSlots.filter(matchesFilter);
   }, [localSlots, matchesFilter]);
+
+  useEffect(() => {
+    if (!isSearching || filteredSlots.length === 0) return;
+    const hasInCurrentView = filteredSlots.some(
+      (s) =>
+        (!selectedFloor || String(s.floor || s.floor_code || "").toUpperCase() === String(selectedFloor).toUpperCase()) &&
+        (!selectedZone || String(s.zone || s.zone_code || "").toUpperCase() === String(selectedZone).toUpperCase())
+    );
+    if (!hasInCurrentView) {
+      const first = filteredSlots[0];
+      const nextFloor = first.floor || first.floor_code;
+      const nextZone = first.zone || first.zone_code;
+      queueMicrotask(() => {
+        if (nextFloor && nextFloor !== selectedFloor) setSelectedFloor(nextFloor);
+        if (nextZone && nextZone !== selectedZone) setSelectedZone(nextZone);
+      });
+    }
+  }, [isSearching, filteredSlots, selectedFloor, selectedZone]);
 
   // Phân chia theo dãy và nhãn cho Matrix View (Đồng bộ chuẩn 3 dãy x 8 ô cho mọi tầng/khu)
   const { rowASlots, rowBSlots, rowCSlots, rowLabels } = useMemo(() => {
@@ -696,7 +740,9 @@ export default function ParkingLotManagement() {
   // 11c. Báo vi phạm ô đỗ quá giờ
   const handleReportViolation = (slot) => {
     if (!slot) return;
-    const plate = slot.plate || slot.licensePlate || "Chưa rõ biển số";
+    const { plate } = isPeriodicParkingTicket(slot)
+      ? getPeriodicOverstayInfo(slot)
+      : getHourlyOverstayInfo(slot);
     const slotCode = String(slot.label || slot.code || slot.id);
     toast.warning(
       `Đã lập biên bản ghi nhận vi phạm đỗ quá giờ cho xe ${plate} tại vị trí ${slotCode}.`

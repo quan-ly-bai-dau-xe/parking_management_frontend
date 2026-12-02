@@ -1,5 +1,7 @@
 import { apiClient } from "./apiClient.js";
 import { formatDateVN } from "../utils/formatDateTime.js";
+import { formatLicensePlateForDisplay } from "../utils/plateFormatter.js";
+import { TICKET_STATUS } from "../utils/ticket/ticketStatus.js";
 
 /**
  * Normalizes raw ticket payload from backend to camelCase object for frontend UI.
@@ -7,8 +9,12 @@ import { formatDateVN } from "../utils/formatDateTime.js";
 export function normalizeTicket(raw) {
   if (!raw) return null;
 
-  const rawStatus = (raw.status || "ACTIVE").toUpperCase();
-  let statusKey = rawStatus.toLowerCase();
+  const rawStatus = (raw.status || TICKET_STATUS.ACTIVE).toUpperCase();
+  const isExpiredByTime = raw.effective_to && new Date(raw.effective_to).getTime() <= Date.now();
+  const effectiveStatus = isExpiredByTime && [TICKET_STATUS.ACTIVE, TICKET_STATUS.RENEWING].includes(rawStatus)
+    ? TICKET_STATUS.EXPIRED
+    : rawStatus;
+  let statusKey = effectiveStatus.toLowerCase();
   if (statusKey === "active") statusKey = "active";
   else if (statusKey === "expired") statusKey = "expired";
   else if (statusKey === "renewing") statusKey = "renewing";
@@ -22,7 +28,9 @@ export function normalizeTicket(raw) {
     customerCode: raw.customer_code || "—",
     customerPhone: raw.customer_phone || "—",
     customerId: raw.customer_id,
-    licensePlate: raw.license_plate || "—",
+    licensePlate: raw.license_plate
+      ? formatLicensePlateForDisplay(raw.license_plate, raw.vehicle_type_code || raw.vehicle_type)
+      : "—",
     vehicleId: raw.vehicle_id,
     vehicleType: raw.vehicle_type || "—",
     ticketType: raw.ticket_type?.name || raw.ticket_type || "—",
@@ -41,7 +49,7 @@ export function normalizeTicket(raw) {
     status: statusKey,
     rawStatus: rawStatus,
     statusText:
-      (raw.status_display && raw.status_display.toUpperCase() !== rawStatus
+      (raw.status_display && raw.status_display.toUpperCase() !== rawStatus && !isExpiredByTime
         ? raw.status_display
         : null) ||
       {
@@ -127,6 +135,16 @@ export async function renewTicket(lookup, payload) {
   const response = await apiClient(`/api/v1/tickets/${lookup}/renew/`, {
     method: "POST",
     data: payload,
+  });
+  return normalizeTicket(response);
+}
+
+/**
+ * Hủy vé đỗ xe đang hoạt động (chuyển sang CANCELLED).
+ */
+export async function cancelTicket(lookup) {
+  const response = await apiClient(`/api/v1/tickets/${lookup}/cancel/`, {
+    method: "POST",
   });
   return normalizeTicket(response);
 }

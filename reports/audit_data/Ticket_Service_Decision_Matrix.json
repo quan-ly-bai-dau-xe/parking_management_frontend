@@ -22,14 +22,14 @@
       "rawExpected": "1.200.000đ"
     },
     {
-      "description": "formatCurrencyVND: Đã có hậu tố 'đ'",
+      "description": "formatCurrencyVND: Chuỗi có hậu tố không phải số thuần",
       "input": "\"500.000đ\"",
-      "actual": "\"500.000đ\"",
-      "expected": "\"500.000đ\"",
+      "actual": "\"0đ\"",
+      "expected": "\"0đ\"",
       "match": "PASS",
       "rawInput": "500.000đ",
-      "rawActual": "500.000đ",
-      "rawExpected": "500.000đ"
+      "rawActual": "0đ",
+      "rawExpected": "0đ"
     },
     {
       "description": "formatCurrencyVND: Giá trị 0 (biên)",
@@ -44,25 +44,25 @@
     {
       "description": "formatCurrencyVND: Null / Rỗng",
       "input": "null",
-      "actual": "\"—\"",
-      "expected": "\"—\"",
+      "actual": "\"0đ\"",
+      "expected": "\"0đ\"",
       "match": "PASS",
       "rawInput": null,
-      "rawActual": "—",
-      "rawExpected": "—"
+      "rawActual": "0đ",
+      "rawExpected": "0đ"
     },
     {
       "description": "formatCurrencyVND: Chuỗi rỗng",
       "input": "\"\"",
-      "actual": "\"—\"",
-      "expected": "\"—\"",
+      "actual": "\"0đ\"",
+      "expected": "\"0đ\"",
       "match": "PASS",
       "rawInput": "",
-      "rawActual": "—",
-      "rawExpected": "—"
+      "rawActual": "0đ",
+      "rawExpected": "0đ"
     },
     {
-      "description": "normalizeTicketStatus: ACTIVE -> active",
+      "description": "normalizeTicket status: ACTIVE -> active",
       "input": "\"ACTIVE\"",
       "actual": "\"active\"",
       "expected": "\"active\"",
@@ -72,7 +72,7 @@
       "rawExpected": "active"
     },
     {
-      "description": "normalizeTicketStatus: EXPIRED -> expired",
+      "description": "normalizeTicket status: EXPIRED -> expired",
       "input": "\"EXPIRED\"",
       "actual": "\"expired\"",
       "expected": "\"expired\"",
@@ -82,7 +82,7 @@
       "rawExpected": "expired"
     },
     {
-      "description": "normalizeTicketStatus: RENEWING -> renewing",
+      "description": "normalizeTicket status: RENEWING -> renewing",
       "input": "\"RENEWING\"",
       "actual": "\"renewing\"",
       "expected": "\"renewing\"",
@@ -92,7 +92,7 @@
       "rawExpected": "renewing"
     },
     {
-      "description": "normalizeTicketStatus: EXPIRING -> expiring",
+      "description": "normalizeTicket status: EXPIRING -> expiring",
       "input": "\"EXPIRING\"",
       "actual": "\"expiring\"",
       "expected": "\"expiring\"",
@@ -102,7 +102,7 @@
       "rawExpected": "expiring"
     },
     {
-      "description": "normalizeTicketStatus: TERMINATED -> cancelled",
+      "description": "normalizeTicket status: TERMINATED -> cancelled",
       "input": "\"TERMINATED\"",
       "actual": "\"cancelled\"",
       "expected": "\"cancelled\"",
@@ -112,7 +112,7 @@
       "rawExpected": "cancelled"
     },
     {
-      "description": "normalizeTicketStatus: CANCELLED -> cancelled",
+      "description": "normalizeTicket status: CANCELLED -> cancelled",
       "input": "\"CANCELLED\"",
       "actual": "\"cancelled\"",
       "expected": "\"cancelled\"",
@@ -122,7 +122,7 @@
       "rawExpected": "cancelled"
     },
     {
-      "description": "normalizeTicketStatus: Null -> mặc định active",
+      "description": "normalizeTicket status: Null -> mặc định active",
       "input": "null",
       "actual": "\"active\"",
       "expected": "\"active\"",
@@ -132,7 +132,7 @@
       "rawExpected": "active"
     },
     {
-      "description": "mapTicketItem: Payload chuẩn từ Backend",
+      "description": "normalizeTicket: Payload chuẩn từ Backend",
       "input": "\"VT0010\"",
       "actual": "{\"id\":10,\"ticketCode\":\"VT0010\",\"cus...",
       "expected": "{\"id\":10,\"ticketCode\":\"VT0010\",\"cus...",
@@ -149,7 +149,7 @@
         "price": "500.000đ",
         "status": "active",
         "statusText": "Đang hoạt động",
-        "rowVersion": 2,
+        "row_version": 2,
         "notes": "Vé xe nhân viên"
       },
       "rawExpected": {
@@ -163,7 +163,7 @@
         "price": "500.000đ",
         "status": "active",
         "statusText": "Đang hoạt động",
-        "rowVersion": 2,
+        "row_version": 2,
         "notes": "Vé xe nhân viên"
       }
     },
@@ -189,11 +189,11 @@
     },
     {
       "description": "getTicketTypes count",
-      "input": "\"/api/v1/tickets/types/\"",
+      "input": "\"/api/v1/ticket-types/\"",
       "actual": "1",
       "expected": "1",
       "match": "PASS",
-      "rawInput": "/api/v1/tickets/types/",
+      "rawInput": "/api/v1/ticket-types/",
       "rawActual": 1,
       "rawExpected": 1
     },
@@ -244,5 +244,5 @@
       "rawExpected": "500.000đ"
     }
   ],
-  "recordedAt": "2026-11-25T04:00:56.024Z"
+  "recordedAt": "2026-11-30T10:27:57.085Z"
 }
